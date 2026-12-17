@@ -1,7 +1,7 @@
 import streamlit as st
 from core import workspace
 from components.insights import comparison
-from core.evaluation import ranks
+from components.chunk_inspection import evidence_comparison
 from core.judgments import read
 from views.common import go, pick
 
@@ -131,34 +131,18 @@ def render(docs, questions, grades):
             "두 실험의 정답지가 다릅니다. 설정의 효과만 비교하려면 저장 당시 판정 사용을 끄세요."
         )
     comparison(a, b, None if snapshot else g)
+    evidence_comparison(
+        docs,
+        [
+            ("A", a["stages"], a["grades"] if snapshot else g),
+            ("B", b["stages"], b["grades"] if snapshot else g),
+        ],
+        f"saved_{a['id']}_{b['id']}_{snapshot}",
+    )
     downloads(a, b, questions[q], None if snapshot else g)
     with st.expander("점수 표 원본 보기"):
         st.dataframe(
             workspace.compare(a, b, None if snapshot else g),
-            hide_index=True,
-            width="stretch",
-        )
-    keys = sorted(
-        {
-            k
-            for record in [a, b]
-            for k, v in (record["grades"] if snapshot else g).items()
-            if v
-        }
-    )
-    if keys:
-        st.subheader("근거 청크 순위")
-        st.dataframe(
-            [
-                {
-                    "청크 ID": k,
-                    **{
-                        n: f"{v or '밖'} → {ranks(b['stages'], k)[n] or '밖'}"
-                        for n, v in ranks(a["stages"], k).items()
-                    },
-                }
-                for k in keys
-            ],
             hide_index=True,
             width="stretch",
         )

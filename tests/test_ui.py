@@ -112,6 +112,7 @@ class Screens(unittest.TestCase):
             ) as search,
         ):
             self.click("검색 실행")
+            self.assertNotIn("본문 확인", [box.label for box in self.app.selectbox])
             self.assertEqual(self.app.dataframe[0].value["RR@10"].tolist(), [1.0] * 4)
             self.click("저장 후 비교")
             self.assertFalse(self.app.get("download_button"))
@@ -122,7 +123,10 @@ class Screens(unittest.TestCase):
             self.assertTrue(self.app.expander)
             self.click("저장 후 비교")
             self.assertEqual(len(workspace.records()), 2)
-            self.assertEqual(len(self.app.dataframe[1].value), 4)
+            evidence = self.app.dataframe[1].value
+            self.assertEqual(evidence["실험"].tolist(), ["A", "B"])
+            self.assertEqual(evidence["진단"].tolist(), ["최종 1위"] * 2)
+            self.assertEqual(len(self.app.dataframe[2].value), 4)
             self.app = self.start()
             self.click("실험 기록 및 비교")
             self.assertEqual(len(self.app.dataframe[0].value), 2)
@@ -131,6 +135,23 @@ class Screens(unittest.TestCase):
                 any("보고서 미리보기" == e.label for e in self.app.expander)
             )
             self.assertEqual(search.call_count, 2)
+
+    def test_previous_candidate_review(self):
+        docs, _, _ = load()
+
+        def run(k):
+            return ({}, {"BM25": [{"_id": k, "_source": docs[k]}]})
+
+        state = self.app.session_state
+        state["runs"] = {"1192": [run("64649#24"), run("64649#3")]}
+        state["previous_review"] = "1192"
+        state["target"] = "64649#24"
+        state["review_tab"] = "검색 후보"
+        self.click("정답지 검수")
+        self.assertEqual(state["target"], "64649#24")
+        self.click("최근 검색 후보로 돌아가기")
+        self.assertEqual(state["target"], "64649#3")
+        self.assertFalse(self.path.exists())
 
     def test_edit(self):
         self.click("정답지 검수")

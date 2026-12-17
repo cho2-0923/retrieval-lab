@@ -43,7 +43,7 @@ def chart(title, counts, color):
 def flow(ranks):
     def node(k, c):
         label = f"{ranks[k]}위" if ranks[k] else "순위 밖"
-        return f'<div class="node" style="color:{c}">{k}<b>{label}</b></div>'
+        return f'<div class="node" style="color:{c}">{"최종 · 리랭킹" if k == "리랭킹" else k}<b>{label}</b></div>'
 
     st.html(f"""<section class="rlflow"><div>{node("BM25", "#235ccb")}{node("kNN", "#7942c4")}</div>
     <span class="wire join"></span>
