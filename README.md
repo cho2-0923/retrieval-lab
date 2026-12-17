@@ -1,6 +1,6 @@
 # Retrieval Lab · 검색 검증실
 
-MIRACL 한국어 데이터에서 질문 하나를 선택하고 근거 청크가 어떤 단계에서 빠지거나 순위가 달라지는지 확인하는 로컬 Streamlit 앱입니다. [개발 계획](docs/PLAN.md) · [UI 계획](docs/UI_UX_PLAN.md) · [데이터 안내](dataset/DATASET_GUIDE.md) · [기여 방법](CONTRIBUTING.md) · [변경 이력](CHANGELOG.md)
+MIRACL 한국어 데이터에서 질문 하나를 선택하고 근거 청크가 어떤 단계에서 빠지거나 순위가 달라지는지 확인하는 로컬 Streamlit 앱입니다. [개발 계획](docs/PLAN.md) · [UI 계획](docs/UI_UX_PLAN.md) · [데이터 안내](dataset/DATASET_GUIDE.md) · [실사용 테스트](docs/USABILITY_TEST.md) · [기여 방법](CONTRIBUTING.md) · [변경 이력](CHANGELOG.md)
 
 ## 실행
 
