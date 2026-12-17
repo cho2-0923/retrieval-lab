@@ -5,25 +5,39 @@ from core.evaluation import ranks
 from core.judgments import read
 from views.common import go, pick
 
-labels = dict(
-    synonyms="동의어",
-    candidates="후보 수",
-    similarity="임계값",
-    topic="주제",
-    article_type="유형",
-    wa="BM25 가중치",
-    wb="kNN 가중치",
-)
+from core.report import build_report, differences, summary
 
 
-def setting(k, v):
-    if k == "synonyms":
-        return "켜짐" if v else "꺼짐"
-    return v if v is not None else "없음"
-
-
-def summary(settings):
-    return " · ".join(f"{labels[k]} {setting(k, v)}" for k, v in settings.items())
+def downloads(a, b, question, grades):
+    md, csv_data, filename = build_report(a, b, question, grades)
+    with st.container(border=True):
+        st.markdown("**팀 공유용 비교 보고서**")
+        st.caption(
+            f"Q{a['q']} · {a['id'][:8]} → {b['id'][:8]} · "
+            + ("저장 당시 판정" if grades is None else "최신 판정")
+        )
+        st.caption(
+            "질문과 실험명이 포함됩니다. 개인 메모와 문서 본문은 제외하며 파일은 내 기기에 저장됩니다."
+        )
+        left, right = st.columns(2)
+        left.download_button(
+            "보고서 다운로드 (.md)",
+            md.encode("utf-8"),
+            filename + ".md",
+            "text/markdown",
+            on_click="ignore",
+            width="stretch",
+        )
+        right.download_button(
+            "지표 다운로드 (.csv)",
+            csv_data,
+            filename + ".csv",
+            "text/csv",
+            on_click="ignore",
+            width="stretch",
+        )
+        with st.expander("보고서 미리보기"):
+            st.markdown(md)
 
 
 def render(docs, questions, grades):
@@ -85,11 +99,7 @@ def render(docs, questions, grades):
     if st.toggle("A와 B 순서 바꾸기"):
         a, b = b, a
     st.write(f"기준 A · {a['name']}  →  비교 B · {b['name']}")
-    diff = [
-        f"{labels[k]} {setting(k, v)} → {setting(k, b['settings'][k])}"
-        for k, v in a["settings"].items()
-        if b["settings"][k] != v
-    ]
+    diff = differences(a, b)
     st.info(" · ".join(diff) or "동일한 검색 설정입니다.")
     snapshot = st.toggle(
         "저장 당시 판정 사용", help="끄면 두 실험 모두 최신 판정으로 재평가합니다."
@@ -112,6 +122,7 @@ def render(docs, questions, grades):
             "두 실험의 정답지가 다릅니다. 설정의 효과만 비교하려면 저장 당시 판정 사용을 끄세요."
         )
     comparison(a, b, None if snapshot else g)
+    downloads(a, b, questions[q], None if snapshot else g)
     with st.expander("점수 표 원본 보기"):
         st.dataframe(
             workspace.compare(a, b, None if snapshot else g),
