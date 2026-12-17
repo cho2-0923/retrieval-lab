@@ -43,6 +43,9 @@ def update(q=None, action=None, doc=None, scope=None):
                 if item["held"]:
                     raise ValueError("보류한 청크를 먼저 확인하세요.")
                 item["done"] = True
+            elif action == "remove_added":
+                if doc in item["added"]:
+                    item["added"].remove(doc)
             elif action == "add":
                 if doc not in item["added"]:
                     item["added"].append(doc)

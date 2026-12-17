@@ -26,6 +26,18 @@ class Storage(TestCase):
             state["items"]["947"], {"held": [], "added": ["a"], "done": False}
         )
 
+    def test_remove_only_selected_membership(self):
+        for q in ["1192", "947"]:
+            workspace.update(q, "add", "a")
+        workspace.update("947", "add", "b")
+        workspace.update("947", "complete")
+        for _ in range(2):
+            workspace.update("947", "remove_added", "a")
+        items = workspace.review_state()["items"]
+        self.assertEqual(items["947"]["added"], ["b"])
+        self.assertTrue(items["947"]["done"])
+        self.assertEqual(items["1192"]["added"], ["a"])
+
     def test_comparison(self):
         stages = {"BM25": [{"_id": "d", "_score": 8}]}
         a = workspace.capture("947", {}, stages, {"d": 1})

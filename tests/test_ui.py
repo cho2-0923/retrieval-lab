@@ -44,6 +44,20 @@ class Screens(unittest.TestCase):
             self.app.exception or self.app.error, (self.app.exception, self.app.error)
         )
 
+    def test_remove_added(self):
+        self.click("문서 탐색")
+        self.click("이 질문에 추가하고 검수 →")
+        q, item = next(iter(workspace.review_state()["items"].items()))
+        k = item["added"][0]
+        self.click("판정 보류")
+        self.click("직접 추가 목록에서 빼기")
+        state = workspace.review_state()["items"][q]
+        self.assertEqual(state["added"], [])
+        self.assertEqual(state["held"], [k])
+        self.assertFalse(
+            any(b.label == "직접 추가 목록에서 빼기" for b in self.app.button)
+        )
+
     def test_pages(self):
         self.assertTrue(self.app.warning)
         for b in self.app.sidebar.button[1:]:
