@@ -13,7 +13,8 @@ with client() as es:
     reference = run(es, questions[q])
 app = AppTest.from_file("../app.py", default_timeout=150).run()
 app.button(key="nav_색인 관리").click().run()
-assert len(app.success) == 2, app.warning
+assert sum(m.value == "청크 ID와 저장 필드 일치" for m in app.success) == 2, app.warning
+assert any("데이터 검증 완료" in m.value for m in app.success)
 app.button(key="nav_검색 실험실").click().run()
 app.button(key="search").click().run()
 assert not app.exception and not app.error, app.error
