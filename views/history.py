@@ -1,3 +1,5 @@
+from hashlib import sha256
+
 import streamlit as st
 from core import workspace
 from components.insights import comparison
@@ -49,6 +51,46 @@ def downloads(a, b, question, grades):
             st.markdown(md)
 
 
+def deletion(q, records):
+    s = st.session_state
+    with st.expander("실험 기록 삭제"):
+        scope = sha256(",".join(records).encode()).hexdigest()
+        key = f"delete_runs_{q}_{scope}"
+        selected = st.multiselect(
+            "삭제할 실험 선택",
+            list(records),
+            format_func=lambda k: (
+                f"{records[k]['name']} · {records[k]['time'][:19].replace('T', ' ')} · {k[:8]}"
+            ),
+            placeholder="현재 목록에서 한 건 이상 선택하세요",
+            key=key,
+        )
+        if not selected:
+            return
+        st.warning(
+            f"선택한 {len(selected)}건의 저장 결과와 메모를 삭제하면 복구할 수 없습니다. "
+            "검색 실험실의 현재 결과와 정답지, 검수 상태는 유지됩니다."
+        )
+        cancel, confirm = st.columns(2)
+        if cancel.button("선택 취소", width="stretch"):
+            del s[key]
+            st.rerun()
+        if confirm.button(f"{len(selected)}건 삭제 확정", width="stretch"):
+            try:
+                count = workspace.delete_records(q, selected)
+            except ValueError as exc:
+                st.error(str(exc))
+                return
+            except OSError:
+                st.error("삭제하지 못했습니다. storage 폴더의 쓰기 권한과 여유 공간을 확인하세요.")
+                return
+            if s.get("record_id") in selected:
+                del s["record_id"]
+            del s[key]
+            s.notice = f"실험 기록 {count}건을 삭제했습니다."
+            st.rerun()
+
+
 def render(docs, questions, grades):
     s = st.session_state
     if not s.records:
@@ -86,6 +128,7 @@ def render(docs, questions, grades):
         hide_index=True,
         width="stretch",
     )
+    deletion(q, records)
     ids = list(records)
     seed = s.get("record_id")
     target = seed if seed in records else ids[0]
