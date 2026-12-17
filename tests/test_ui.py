@@ -133,3 +133,8 @@ class Screens(unittest.TestCase):
         self.app.checkbox[0].check().run()
         self.click("선택한 1개 질문 검수 시작")
         self.assertEqual(len(workspace.review_state()["scope"]), 1)
+
+    def test_index_review_shortcut(self):
+        self.click("색인 관리")
+        self.click("검수 대상 설정")
+        self.assertTrue(self.app.checkbox)

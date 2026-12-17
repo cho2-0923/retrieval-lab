@@ -1,5 +1,6 @@
 import streamlit as st
 from core import workspace
+from components.insights import comparison
 from core.evaluation import ranks
 from core.judgments import read
 from views.common import go, pick
@@ -15,10 +16,14 @@ labels = dict(
 )
 
 
+def setting(k, v):
+    if k == "synonyms":
+        return "켜짐" if v else "꺼짐"
+    return v if v is not None else "없음"
+
+
 def summary(settings):
-    return " · ".join(
-        f"{labels[k]} {v if v is not None else '없음'}" for k, v in settings.items()
-    )
+    return " · ".join(f"{labels[k]} {setting(k, v)}" for k, v in settings.items())
 
 
 def render(docs, questions, grades):
@@ -79,9 +84,9 @@ def render(docs, questions, grades):
         st.caption(summary(b["settings"]))
     if st.toggle("A와 B 순서 바꾸기"):
         a, b = b, a
-    st.caption(f"기준 A · {a['name']}  →  비교 B · {b['name']}")
+    st.write(f"기준 A · {a['name']}  →  비교 B · {b['name']}")
     diff = [
-        f"{labels[k]} {v} → {b['settings'][k]}"
+        f"{labels[k]} {setting(k, v)} → {setting(k, b['settings'][k])}"
         for k, v in a["settings"].items()
         if b["settings"][k] != v
     ]
@@ -98,11 +103,21 @@ def render(docs, questions, grades):
             else "두 기록에 같은 최신 판정을 적용했습니다."
         )
     )
-    st.dataframe(
-        workspace.compare(a, b, None if snapshot else g),
-        hide_index=True,
-        width="stretch",
-    )
+    if len(diff) > 1:
+        st.caption(
+            "여러 설정을 함께 바꿨으므로 어떤 설정이 변화의 원인인지 구분하려면 하나씩 다시 실험하세요."
+        )
+    if snapshot and a["grades"] != b["grades"]:
+        st.warning(
+            "두 실험의 정답지가 다릅니다. 설정의 효과만 비교하려면 저장 당시 판정 사용을 끄세요."
+        )
+    comparison(a, b, None if snapshot else g)
+    with st.expander("점수 표 원본 보기"):
+        st.dataframe(
+            workspace.compare(a, b, None if snapshot else g),
+            hide_index=True,
+            width="stretch",
+        )
     keys = sorted(
         {
             k

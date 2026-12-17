@@ -4,6 +4,7 @@ from elasticsearch import ApiError, TransportError
 from config import client, BM, VEC
 from core.indexing import snapshot
 from views.common import go
+from views.judgments import scope_dialog
 
 
 def check():
@@ -137,7 +138,19 @@ def render(docs, questions, grades):
                             )
         else:
             st.info("연결을 복구하거나 원본을 탐색하세요.")
-        if st.button("원본 문서 탐색"):
+        if len(diffs) == 2 and not any(any(group.values()) for group in diffs.values()):
+            st.info(
+                "두 색인의 청크 ID와 저장 필드가 원본과 일치합니다. 다음으로 검수할 질문을 선택하세요."
+            )
+        st.caption(
+            "검수 대상 설정에서 질문을 고릅니다. 원본 문서 탐색에서는 질문과 관계없이 전체 문단을 볼 수 있습니다."
+        )
+        a, b, c = st.columns(3)
+        if a.button("검수 대상 설정", type="primary", width="stretch"):
+            scope_dialog(questions)
+        if b.button("대시보드로 이동", width="stretch"):
+            go("대시보드")
+        if c.button("원본 문서 탐색", width="stretch"):
             go("문서 탐색", browse={})
     with st.expander("터미널 색인 명령 보기"):
         st.caption(
