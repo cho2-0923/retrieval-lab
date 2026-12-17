@@ -86,3 +86,20 @@ button:disabled{opacity:.5;cursor:default}
 summary{cursor:pointer}
 @media(max-width:1150px){.filters{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:900px){nav button{flex:1;font-size:12px;white-space:nowrap}nav svg{display:none}.filters{grid-template-columns:1fr 1fr}.tabs{grid-template-columns:repeat(4,1fr)}.tabs button{font-size:12px}.card{min-width:0}.doclist{max-height:210px}}
+nav small{margin-top:18px}
+aside{overflow:auto}
+#recordSearch{max-width:260px}
+#recordList{margin:16px 0;max-height:235px;overflow:auto}
+.runRow{display:grid;grid-template-columns:23px minmax(140px,1fr) 120px 1.5fr;gap:12px;align-items:center;padding:12px;margin:3px 0;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.runRow small,td small{display:block}
+.runRow.picked{background:#f3f7ff;border-color:#bfd4fb}
+.runRow>*,.runLabel,.indexName,.card p{overflow-wrap:anywhere}
+.runLabel{background:#f2f6ff;border-left:3px solid #366fe6;padding:12px 16px;border-radius:6px}
+.runLabel:last-child{background:#f6f3ff;border-color:#8259d8}
+#comparison table{min-width:700px}
+.scroll,pre{overflow:auto}
+pre{padding:15px;background:#eff3f9}
+.up{color:#087565}.down{color:#b34713}
+td button{margin-left:auto}
+dialog form input,textarea{font:inherit;width:100%;height:auto;border:1px solid var(--line);padding:10px;border-radius:7px}
+@media(max-width:900px){nav{display:grid;grid-template-columns:repeat(3,1fr)}.runRow{grid-template-columns:20px 1fr auto;gap:6px}.runRow>small{grid-column:2/-1}#recordSearch{max-width:none}}

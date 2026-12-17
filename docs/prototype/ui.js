@@ -1,4 +1,4 @@
-const titles=['대시보드','정답지 검수','검색 실험실','문서 탐색'];
+const titles=['대시보드','정답지 검수','검색 실험실','문서 탐색','실험 기록 및 비교','색인 관리'];
 const colors=['#215acb','#7840c1','#b64b09','#08766a'];
 const paths=[
 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -7,6 +7,8 @@ const paths=[
 'M5 3h10l4 4v14H5zM9 11h6M9 15h5',
 'M12 3L2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5',
 'M4 4h16v13H9l-5 4zM10 9a2 2 0 1 1 3 2l-1 1M12 14v1'];
+paths[4]='M4 20V10h4v10zM11 20V4h4v16zM18 20v-7h3v7z';
+paths[5]='M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0';
 const icon=i=>'<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>';
 const state={q:'1192',page:0,done:new Set(),edits:structuredClone(data.labels),syn:{},seen:new Set()};
 const $=s=>document.querySelector(s);
@@ -28,7 +30,7 @@ function dashboard(){
  return `<div class="row"><div><h1>대시보드</h1><p>MIRACL Korean · 위키백과 한국어 검색 평가 데이터셋</p></div>${pending().length?btn(completed().length?'검수 이어가기 →':'정답지 검수 시작  →','nextReview()','primary'):btn('검색 실험실 →','go(2)','primary')}</div>
  <div class="grid stats">${counts.map((t,i)=>`<div class="card stat"><div class="row"><p>${t}</p>${icon([3,4,5,1][i])}</div><strong>${data.totals[i].toLocaleString()}</strong> <small>${i===3?'건':'개'}</small></div>`).join('')}</div>
  <div class="grid pair">${data.charts.map((chart,i)=>`<section class="card"><div class="row"><h2>${i?'문서 유형':'주제'}별 분포</h2><small>청크 수</small></div><div class="chart ${i?'violet':''}">${chart.map(([t,n])=>`<div class="bar"><span>${t}</span><div class="track"><i style="width:${100*n/chart[0][1]}%"></i></div><b>${n}</b></div>`).join('')}</div></section>`).join('')}</div>
- ${queuePanel()}`;
+ ${shortcuts()}${queuePanel()}`;
 }
 function metrics(ids,g){
  const grades=ids.map(id=>g[id]||0),positive=Object.values(g).filter(Boolean).sort((a,b)=>b-a);
@@ -50,7 +52,7 @@ function lab(){
  <label><input type="checkbox" id="syn" ${syn?'checked':''} onchange="$('#pending').textContent=this.checked!==Boolean(${syn})?'변경 사항 미적용':''"> 동의어 확장</label>
  <p>병원 → 병원, 산원</p><hr>
  ${[['kNN 후보 수','50'],['유사도 제한','없음'],['분류 필터','전체'],['RRF 가중치','1 : 1']].map(([a,b])=>`<div class="row spaced"><small>${a}</small><b>${b}</b></div>`).join('')}
- <hr>${btn('설정 적용 · 결과 보기','applyRun()','primary')}<p id="pending" role="status"></p><p class="spaced">시안에서는 동의어만 바꿀 수 있습니다. 실제 검색에서 저장한 순위를 사용합니다.</p></section>
+ <hr>${btn('설정 적용 · 결과 보기','applyRun()','primary')}<div class="group spaced">${btn('실험 저장','saveDialog()')}${btn('기록 비교','showRecords(state.q)')}</div><p id="pending" role="status"></p><p class="spaced">시안에서는 동의어만 바꿀 수 있습니다. 실제 검색에서 저장한 순위를 사용합니다.</p></section>
  <div><section class="card"><div class="row"><h2>근거 청크 순위</h2>${id?select(keys.map(k=>[k,k+' · '+data.docs[k].title]),id,'choose(this.value)'):''}</div>
  ${id?`<div class="flow"><div>${node(0)}${node(1)}</div><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 24H25Q50 24 50 50H100M0 76H25Q50 76 50 50"/></svg>${node(2)}<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 50H100"/></svg>${node(3)}</div><div class="note">${syn?'동의어 적용 시 BM25 '+(initial||'순위 밖')+' → '+(ranks[0]||'순위 밖')+' · ':''}${msg}</div>`:'<p>관련 청크가 없습니다. 정답지를 확인하세요.</p>'}</section>
  <section class="card spaced"><div class="row"><h2>검색 성능</h2>${badge(syn?'동의어 적용':'기본 설정')}</div><table class="spaced"><thead><tr><th>단계</th><th>발견</th><th>Recall@10</th><th>RR@10</th><th>nDCG@10</th></tr></thead><tbody>
@@ -58,8 +60,8 @@ function lab(){
  <p class="spaced">${keys.length>10?'관련 청크가 '+keys.length+'개이므로 Recall@10 상한은 '+(10/keys.length).toFixed(4)+'입니다.':'발견 수는 상위 10개에 포함된 관련 청크 수입니다.'}</p></section></div></div>`
 }
 function render(){
- $('nav').innerHTML=[0,3,1,2].map(i=>(i===1?'':'<small>'+['OVERVIEW','','EVALUATION','DATA'][i]+'</small>')+btn(icon(i)+titles[i],'go('+i+')',state.page===i?'active':'')).join('');
+ $('nav').innerHTML=[0,3,1,2,4,5].map(i=>(i===1||i===4?'':'<small>'+['OVERVIEW','','EVALUATION','DATA','','SYSTEM'][i]+'</small>')+btn(icon(i)+titles[i],'go('+i+')',state.page===i?'active':'')).join('');
  $('#crumb').textContent='Retrieval Lab　/　'+titles[state.page];
- $('#screen').innerHTML=[dashboard,review,lab,explorer][state.page]();
+ $('#screen').innerHTML=[dashboard,review,lab,explorer,experiments,indexPanel][state.page]();
  const active=$('.list .active');if(active)active.parentElement.scrollTop=active.offsetTop-active.parentElement.offsetTop;
 }
