@@ -17,14 +17,31 @@ const select=(items,chosen,fn)=>`<select aria-label="선택" onchange="${fn}">${
 function go(page){state.page=page;render();window.scrollTo(0,0)}
 function change(q){state.q=q;state.id=null;state.filter=false;render()}
 function choose(id){state.id=id;render()}
-function complete(){state.done.add(state.q);change(state.q==='1192'?'947':'1192')}
+const samples=['1192','947'];
+const pending=()=>samples.filter(q=>!state.done.has(q));
+function nextReview(){
+ const next=pending()[0];
+ if(!next){go(0);return}
+ change(next);go(1);
+}
+function complete(){state.done.add(state.q);nextReview()}
+function reopen(){state.done.delete(state.q);render()}
+function reviewAction(){
+ if(state.done.has(state.q))return btn('다시 검수하기','reopen()')+btn('대시보드로','go(0)');
+ return btn(pending().length>1?'이 질문 검수 완료 후 다음 질문 →':'마지막 질문 검수 완료','complete()','primary');
+}
 function dashboard(){
  const counts=['원본 문서','검색 청크','평가 질문','관련도 판정'];
- return `<div class="row"><div><h1>대시보드</h1><p>MIRACL Korean · 위키백과 한국어 검색 평가 데이터셋</p></div>${btn('정답지 검수 시작  →','go(1)','primary')}</div>
+ return `<div class="row"><div><h1>대시보드</h1><p>MIRACL Korean · 위키백과 한국어 검색 평가 데이터셋</p></div>${pending().length?btn(state.done.size?'검수 이어가기 →':'정답지 검수 시작  →','nextReview()','primary'):btn('검색 실험실 →','go(2)','primary')}</div>
  <div class="grid stats">${counts.map((t,i)=>`<div class="card stat"><div class="row"><p>${t}</p>${icon([3,4,5,1][i])}</div><strong>${data.totals[i].toLocaleString()}</strong> <small>${i===3?'건':'개'}</small></div>`).join('')}</div>
  <div class="grid pair">${data.charts.map((chart,i)=>`<section class="card"><div class="row"><h2>${i?'문서 유형':'주제'}별 분포</h2><small>청크 수</small></div><div class="chart ${i?'violet':''}">${chart.map(([t,n])=>`<div class="bar"><span>${t}</span><div class="track"><i style="width:${100*n/chart[0][1]}%"></i></div><b>${n}</b></div>`).join('')}</div></section>`).join('')}</div>
- <div class="row spaced"><h2>검증할 질문</h2><small>시안용 질문 2개 중 ${state.done.size}개 검수 완료</small></div>
- ${['1192','947'].map(q=>`<div class="card spaced row"><div><small>Q${q}　·　관련 청크 ${Object.values(state.edits[q]).filter(Boolean).length}개　·　${state.done.has(q)?'검수 완료':'검수 대기'}</small><h3>${data.questions[q]}</h3></div><div class="group">${btn('검수하기',`change('${q}');go(1)`)}${btn('검색 실험 →',`change('${q}');go(2)`,'active')}</div></div>`).join('')}`;
+ <div class="row spaced"><h2>검수 대기 · ${pending().length}개</h2><small>시안용 질문 2개 중 ${state.done.size}개 검수 완료</small></div>
+ <p>시안용 질문 중 검수 완료로 표시하지 않은 질문입니다. 관련도 점수와 무관합니다.</p>
+ ${pending().length?pending().map(reviewRow).join(''):'<div class="card spaced"><h2>검수할 질문이 없습니다.</h2><p>시안용 질문 2개를 모두 검수했습니다. 완료 목록에서 다시 열 수 있습니다.</p></div>'}
+ ${state.done.size?'<h2 class="spaced">검수 완료 · '+state.done.size+'개</h2>'+[...state.done].map(reviewRow).join(''):''}`;
+}
+function reviewRow(q){
+ return `<div class="card spaced row"><div><small>Q${q}　·　관련 청크 ${Object.values(state.edits[q]).filter(Boolean).length}개</small><h3>${data.questions[q]}</h3></div><div class="group">${btn(state.done.has(q)?'판정 보기':'검수하기',`change('${q}');go(1)`)}${btn('검색 실험 →',`change('${q}');go(2)`,'active')}</div></div>`
 }
 function question(){
  const q=state.q,g=state.edits[q];
@@ -33,9 +50,11 @@ function question(){
 }
 function save(restore){
  const {q,id,edits}=state;
+ if(!restore && !$('#grade').value)return;
+ const previous=edits[q][id];
  if(restore && !(id in data.labels[q]))delete edits[q][id];
  else edits[q][id]=restore?data.labels[q][id]:Number($('#grade').value);
- state.done.delete(q);render();$('#feedback').textContent=restore?'원본으로 복원했습니다.':'이 시안에만 적용했습니다.';
+ if(previous!==edits[q][id])state.done.delete(q);render();$('#feedback').textContent=restore?'원본으로 복원했습니다.':'이 시안에만 적용했습니다.';
 }
 function review(){
  const {q,edits}=state,g=edits[q];
@@ -43,13 +62,13 @@ function review(){
  const id=state.id=ids.includes(state.id)?state.id:ids[0],doc=data.docs[id];
  const original=data.labels[q][id];
  return question()+`<div class="grid review"><section class="card"><div class="group">${['등록 청크','검색 후보'].map((t,i)=>btn(t,'state.filter='+i+';render()',Number(!!state.filter)===i?'active':'')).join('')}</div>
- <div class="list">${ids.map(k=>btn(`<span>${k}</span><b>${k in g?g[k]+'점':'미판정'}</b>`,`choose('${k}')`,id===k?'active':'')).join('')}</div></section>
+ <div class="row spaced" style="padding:0 10px"><small>청크 ID</small><small>관련도 점수</small></div><div class="list">${ids.map(k=>btn(`<span>${k}</span><b>${k in g?g[k]+'점':'미판정'}</b>`,`choose('${k}')`,id===k?'active':'')).join('')}</div></section>
  <section class="card"><div class="row"><small>${id}</small>${badge(doc.topic+' · '+doc.article_type)}</div><h2 class="spaced">${escapeText(doc.title)}</h2>
  <article>${escapeText(doc.text).replaceAll('나리마스 산원','<mark>나리마스 산원</mark>').replaceAll('앙카라','<mark>앙카라</mark>').replaceAll('. ','.\n')}</article>
- <hr><div class="row"><h3>관련도 판정</h3><small>원본 ${original??'미판정'}　/　현재 ${g[id]??'미판정'}</small></div>
- <div class="group spaced"><select id="grade" aria-label="관련도">${[0,1,2,3].map(n=>`<option value="${n}" ${n===g[id]?'selected':''}>${n}점</option>`).join('')}</select>${btn('판정 적용','save(false)','primary')}${btn('원본 복원','save(true)')}</div>
- <p class="spaced" id="feedback" role="status">미판정은 아직 검토하지 않은 후보입니다. 변경은 새로고침하면 사라집니다.</p></section></div>
- <div class="row spaced"><small>내용을 수정하지 않아도 검수를 완료할 수 있습니다.</small>${btn('검수 완료 후 다음 질문 →','complete()','primary')}</div>`
+ <hr><div class="row"><h3>관련도 직접 판정</h3><small>원본 ${original==null?'미판정':original+'점'}　/　현재 ${g[id]==null?'미판정':g[id]+'점'}</small></div>
+ <div class="group spaced"><select id="grade" aria-label="관련도">${id in g?'':'<option value="" disabled selected>점수 선택</option>'}${[0,1,2,3].map(n=>`<option value="${n}" ${n===g[id]?'selected':''}>${n}점</option>`).join('')}</select>${btn('판정 적용','save(false)','primary')}${btn('원본 복원','save(true)')}</div>
+ <p class="spaced" id="feedback" role="status">본문이 질문에 답할 근거인지 읽고 판단하세요. 0점은 관련 없음, 1~3점은 관련 있음입니다. 미판정은 아직 점수가 없는 상태입니다.</p></section></div>
+ <div class="row spaced"><small>검수 완료는 질문 전체에 적용됩니다. 점수를 바꾸지 않아도 됩니다.</small><div class="group">${reviewAction()}</div></div>`
 }
 function metrics(ids,g){
  const grades=ids.map(id=>g[id]||0),positive=Object.values(g).filter(Boolean).sort((a,b)=>b-a);
