@@ -55,3 +55,13 @@ python scripts/build_miracl_ko_small.py
 - 공식 저장소와 논문 인용: https://github.com/project-miracl/miracl
 
 원본 데이터 카드의 라이선스 표기는 Apache-2.0이다. 원본 데이터 카드와 문서 ID를 함께 보존했으며, 위키백과 텍스트의 출처와 이용 조건은 원본 제공처를 따른다.
+
+## 라이선스와 가공 범위
+
+MIRACL 질문·판정 및 코퍼스의 원본 데이터 카드에 명시된 [Apache License 2.0 전문](LICENSE-2.0.txt)을 함께 제공한다. 원본별 출처와 인용 정보는 [질문·판정 데이터 카드](SOURCE-miracl-README.md)와 [코퍼스 데이터 카드](SOURCE-corpus-README.md)에 있다.
+
+이 실습용 부분집합은 한국어 dev 질문 50개와 관련성 판정 716건을 추출하고, 판정 대상 문단 711개에 문단 289개를 더해 구성했다. 질문과 판정은 JSONL로 정리했고 판정은 TSV로도 제공한다. 원본 리비전과 추출 방식은 [metadata.json](metadata.json)에 기록했다.
+
+한국어 위키백과에서 유래한 본문은 각 문단의 제목으로 [한국어 위키백과](https://ko.wikipedia.org/)에서 해당 문서와 기여 이력을 확인할 수 있다. 재사용 시 원문별 이용 조건도 확인해야 한다.
+
+이 라이선스 안내는 앱 소스 코드나 별도 분류 파일인 `facets-by-title.json`에 대한 이용 허락을 포함하지 않는다. 분류 파일의 재배포 허용 여부는 제공처에 별도로 확인해야 한다.
