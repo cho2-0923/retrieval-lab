@@ -103,6 +103,30 @@ class Screens(unittest.TestCase):
         self.click("필터 초기화")
         self.assertEqual(a.text_input[2].value, "")
 
+    def test_chunk_pages(self):
+        self.click("문서 탐색")
+        a = self.app
+        self.assertTrue(a.button(key="prev_chunk").disabled)
+        self.click("다음")
+        self.assertEqual(a.session_state.browse["page"], 2)
+        a.number_input(key="chunk_page").set_value(40).run()
+        self.assertTrue(a.button(key="next_chunk").disabled)
+        self.assertEqual(len(a.radio[0].options), 25)
+        self.click("이전")
+        self.assertEqual(a.session_state.browse["page"], 39)
+        self.click("대시보드")
+        self.click("문서 탐색")
+        self.assertEqual(a.session_state.browse["page"], 39)
+        a.text_input[1].set_value("64649").run()
+        self.assertEqual(a.session_state.browse["page"], 1)
+        self.click("필터 초기화")
+        self.assertEqual(a.number_input(key="chunk_page").value, 1)
+        a.segmented_control[0].set_value("판정된 청크").run()
+        self.assertEqual(len(a.radio[0].options), 12)
+        a.segmented_control[0].set_value("관련 청크").run()
+        self.assertEqual(a.radio[0].value, "64649#3")
+        self.assertEqual(len(a.radio[0].options), 1)
+
     def test_scope(self):
         self.click("검수 대상 설정")
         self.click("선택 해제")
