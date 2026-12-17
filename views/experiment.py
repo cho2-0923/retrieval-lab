@@ -8,6 +8,7 @@ from views.common import filters, question, body, hits_by_id
 
 from core import workspace
 from components.layout import flow
+from components.chunk_inspection import chunk_table, evidence_comparison, trace_summary
 from components.insights import comparison, guide
 from core.interpretation import explain_rank, explain_stage
 from views.common import go, review
@@ -117,8 +118,12 @@ def render(docs, questions, grades):
             st.warning(
                 "변경한 설정이 아직 적용되지 않았습니다. 마지막 실행 결과를 표시합니다."
             )
+        current = [("현재", stages, g)]
+        run_id = s.captures[q]["id"]
         with st.container(border=True):
             st.subheader("근거 청크 순위")
+            st.caption("관련도 1~3점 기준 · 리랭킹이 최종 순위입니다.")
+            st.write(trace_summary(stages, g))
             keys = sorted([k for k, v in g.items() if v], key=lambda k: -g[k])
             if keys:
                 id = st.selectbox(
@@ -133,14 +138,18 @@ def render(docs, questions, grades):
                 (st.warning if not r["리랭킹"] else st.info)(
                     f"**{headline}**　{reason}"
                 )
+                with st.expander("선택한 근거 본문"):
+                    body(id, docs[id])
                 if len(keys) > 1:
                     with st.expander("모든 근거 순위"):
-                        st.dataframe(
+                        chunk_table(
                             [
                                 {"청크 ID": k, "관련도": g[k], **ranks(stages, k)}
                                 for k in keys
                             ],
-                            hide_index=True,
+                            docs,
+                            "evidence_" + run_id,
+                            current,
                         )
             else:
                 st.warning("관련 청크가 없습니다. 정답지를 확인하세요.")
@@ -222,6 +231,8 @@ def render(docs, questions, grades):
             )
             st.caption("변화량 = 현재 − 이전 · 두 실험 모두 최신 판정으로 계산")
             comparison({"stages": before}, {"stages": stages}, g)
+            pair = [("이전", before, g), *current]
+            evidence_comparison(docs, pair, "pair_" + run_id)
             ids = (
                 hits_by_id(before).keys()
                 | hits_by_id(stages).keys()
@@ -238,7 +249,13 @@ def render(docs, questions, grades):
                     }
                 )
             if changes:
-                st.dataframe(changes, hide_index=True, width="stretch")
+                with st.expander("전체 후보 순위 비교"):
+                    chunk_table(
+                        changes,
+                        docs | hits_by_id(before) | hits_by_id(stages),
+                        "changes_" + run_id,
+                        pair,
+                    )
     st.subheader("단계별 검색 결과")
     name = st.segmented_control(
         "검색 단계", list(stages), default="BM25", required=True
@@ -252,7 +269,8 @@ def render(docs, questions, grades):
     if not hits:
         st.info("해당 단계에 결과가 없습니다. 필터와 임계값을 확인하세요.")
         return
-    st.dataframe(
+    selector = f"body_{run_id}_{name}"
+    chunk_table(
         [
             {
                 "순위": i,
@@ -263,10 +281,12 @@ def render(docs, questions, grades):
             }
             for i, h in enumerate(hits, 1)
         ],
-        hide_index=True,
-        width="stretch",
+        docs | hits_by_id(stages),
+        f"hits_{run_id}_{name}",
+        current,
+        sync=selector,
     )
-    doc = st.selectbox("본문 확인", [h["_id"] for h in hits])
+    doc = st.selectbox("본문 확인", [h["_id"] for h in hits], key=selector)
     body(doc, hits_by_id(stages)[doc])
 
     if st.button("이 청크 검수하기", disabled=doc not in docs):

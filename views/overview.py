@@ -13,9 +13,15 @@ def render(docs, questions, grades):
     st.caption(
         "MIRACL Korean · 한국어 위키백과에서 질문의 근거 문단을 찾는 검색 평가셋"
     )
+    tips = {
+        "원본 문서": "검색 문단을 가져온 위키백과 글의 수입니다. 같은 글에서 여러 문단을 가져와도 한 번만 셉니다.",
+        "검색 청크": "검색할 때 한 건으로 다루는 문단입니다. 예를 들어 64649#3은 글 64649에서 3번으로 표시된 문단입니다.",
+        "평가 질문": "검색 품질을 점검하기 위해 미리 준비한 질문 수입니다. 이 중 담당할 질문을 검수 대상으로 선택합니다.",
+        "원본 판정": "원본 정답지에 기록된 질문과 문단의 관련도 점수 건수입니다. 0점도 포함하며, 직접 추가하거나 수정한 판정은 반영하지 않습니다.",
+    }
     for col, key, n in zip(
         st.columns(4),
-        ["원본 문서", "검색 청크", "평가 질문", "원본 판정"],
+        tips,
         [
             len({k.split("#")[0] for k in docs}),
             len(docs),
@@ -23,7 +29,7 @@ def render(docs, questions, grades):
             sum(map(len, grades.values())),
         ],
     ):
-        col.metric(key, f"{n:,}", border=True)
+        col.metric(key, f"{n:,}", border=True, help=tips[key])
     readiness(docs, ensure())
     a, b = st.columns(2)
     with a:

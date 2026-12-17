@@ -122,7 +122,10 @@ class Screens(unittest.TestCase):
             self.assertTrue(self.app.expander)
             self.click("저장 후 비교")
             self.assertEqual(len(workspace.records()), 2)
-            self.assertEqual(len(self.app.dataframe[1].value), 4)
+            evidence = self.app.dataframe[1].value
+            self.assertEqual(evidence["실험"].tolist(), ["A", "B"])
+            self.assertEqual(evidence["진단"].tolist(), ["최종 1위"] * 2)
+            self.assertEqual(len(self.app.dataframe[2].value), 4)
             self.app = self.start()
             self.click("실험 기록 및 비교")
             self.assertEqual(len(self.app.dataframe[0].value), 2)
