@@ -4,7 +4,7 @@ import streamlit as st
 
 from core.evaluation import ranks
 from core.interpretation import explain_rank
-from views.common import body
+from views.common import body, review, hits_by_id
 
 
 def grade_text(grades, k):
@@ -23,17 +23,49 @@ def dismiss():
     st.session_state.table_rev = st.session_state.get("table_rev", 0) + 1
 
 
+def review_source(k, contexts):
+    """Prefer the latest search, then the previous search, then the answer key."""
+    for name, stages, _ in reversed(contexts):
+        if k in hits_by_id(stages):
+            return "검색 후보", name == "이전"
+    return "정답지", False
+
+
 @st.dialog("청크 본문", width="large", on_dismiss=dismiss)
-def inspect_chunk(k, docs, contexts):
+def inspect_chunk(k, docs, contexts, review_q):
     for name, stages, grades in contexts:
         st.write(f"**{name}** · {describe(stages, grades, k)}")
-    if k in docs:
-        body(k, docs[k])
+    source = docs.get(k)
+    if review_q:
+        for _, stages, _ in reversed(contexts):
+            if k in (hits := hits_by_id(stages)):
+                source = hits[k]
+                break
+    if source:
+        body(k, source)
+        if review_q and k not in docs:
+            st.warning("원본 데이터에 없는 청크입니다. 색인 관리에서 확인하세요.")
+        elif review_q:
+            tab, previous = review_source(k, contexts)
+            if previous:
+                st.caption(
+                    "직전 검색에서만 발견한 청크입니다. 직전 검색 후보에서 검수합니다."
+                )
+            if review_q not in st.session_state.work["scope"]:
+                st.caption(f"검수를 시작하면 질문 {review_q}이 검수 범위에 추가됩니다.")
+            if st.button("이 청크 검수하기", type="primary", width="stretch"):
+                dismiss()
+                review(
+                    review_q,
+                    target=k,
+                    review_tab=tab,
+                    previous_review=review_q if previous else None,
+                )
     else:
         st.warning(f"{k} · 현재 데이터셋에 본문이 없습니다.")
 
 
-def chunk_table(rows, docs, key, contexts, *, sync=None):
+def chunk_table(rows, docs, key, contexts, *, review_q=None):
     st.caption("표에서 청크 ID를 클릭하면 본문과 판정을 확인할 수 있습니다.")
     state = st.session_state
     event = st.dataframe(
@@ -50,9 +82,7 @@ def chunk_table(rows, docs, key, contexts, *, sync=None):
         index, column = cells[0]
         if column == "청크 ID" and 0 <= index < len(rows):
             k = rows[index]["청크 ID"]
-            if sync:
-                state[sync] = k
-            inspect_chunk(k, docs, contexts)
+            inspect_chunk(k, docs, contexts, review_q)
 
 
 def trace_summary(stages, grades):
@@ -85,7 +115,7 @@ def diagnosis(r, grades, k):
     return "최종 1위"
 
 
-def evidence_comparison(docs, contexts, key):
+def evidence_comparison(docs, contexts, key, *, review_q=None):
     keys = sorted({k for _, _, g in contexts for k, v in g.items() if v > 0})
     if not keys:
         return
@@ -113,4 +143,4 @@ def evidence_comparison(docs, contexts, key):
                     "진단": diagnosis(r, grades, k),
                 }
             )
-    chunk_table(rows, docs, key, contexts)
+    chunk_table(rows, docs, key, contexts, review_q=review_q)
