@@ -5,6 +5,7 @@ from core.evaluation import ranks
 from core.judgments import read
 from views.common import go, pick
 
+from core.pdf_report import build_pdf
 from core.report import build_report, differences, summary
 
 
@@ -19,7 +20,15 @@ def downloads(a, b, question, grades):
         st.caption(
             "질문과 실험명이 포함됩니다. 개인 메모와 문서 본문은 제외하며 파일은 내 기기에 저장됩니다."
         )
-        left, right = st.columns(2)
+        pdf, left, right = st.columns(3)
+        pdf.download_button(
+            "보고서 다운로드 (.pdf)",
+            build_pdf(a, b, question, grades),
+            filename + ".pdf",
+            "application/pdf",
+            on_click="ignore",
+            width="stretch",
+        )
         left.download_button(
             "보고서 다운로드 (.md)",
             md.encode("utf-8"),
