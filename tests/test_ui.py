@@ -1,56 +1,111 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+
 from streamlit.testing.v1 import AppTest
 from core.data import load
+from core import workspace
+from core.judgments import read, save
+from config import BM, VEC
 
 
 class Screens(unittest.TestCase):
-    @patch("views.overview.check", return_value={"ES": "ConnectionError"})
-    def test_pages(self, check):
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        self.path = root / "edits"
+        self.enterContext(patch.object(workspace, "FOLDER", root))
+        self.enterContext(
+            patch(
+                "views.indexing.check",
+                return_value=({BM: "offline", VEC: "offline"}, {}),
+            )
+        )
+        for module in ["judgments", "chunks", "experiment", "history"]:
+            self.enterContext(
+                patch(f"views.{module}.read", side_effect=lambda: read(self.path))
+            )
+        self.enterContext(
+            patch(
+                "views.judgments.save",
+                side_effect=lambda q, k, g: save(q, k, g, self.path),
+            )
+        )
+        self.app = self.start()
+
+    def start(self):
+        return AppTest.from_file("../app.py", default_timeout=15).run()
+
+    def click(self, label):
+        next(b for b in self.app.button if b.label == label).click().run()
+        self.assertFalse(
+            self.app.exception or self.app.error, (self.app.exception, self.app.error)
+        )
+
+    def test_pages(self):
+        self.assertTrue(self.app.warning)
+        for b in self.app.sidebar.button[1:]:
+            self.click(b.label)
+        self.click("검색 실험실")
         docs, _, _ = load()
-        app = AppTest.from_file("../app.py", default_timeout=15).run()
-        self.assertTrue(app.warning)
-        for label in app.sidebar.radio[0].options[1:]:
-            app.sidebar.radio[0].set_value(label).run()
-            self.assertFalse(app.exception or app.error)
         hits = [{"_id": "64649#3", "_score": 1.0, "_source": docs["64649#3"]}]
-        with patch("views.experiment.client"), patch(
-            "views.experiment.run",
-            return_value=dict.fromkeys(["BM25", "kNN", "RRF", "리랭킹"], hits),
-        ) as search:
-            app.button[0].click().run()
-            self.assertFalse(app.exception or app.error)
-            self.assertEqual(app.dataframe[0].value["RR@10"].tolist(), [1.0] * 4)
-            app.toggle[0].set_value(True).run()
+        with (
+            patch("views.experiment.client"),
+            patch(
+                "views.experiment.run",
+                return_value=dict.fromkeys(["BM25", "kNN", "RRF", "리랭킹"], hits),
+            ) as search,
+        ):
+            self.click("검색 실행")
+            self.assertEqual(self.app.dataframe[0].value["RR@10"].tolist(), [1.0] * 4)
+            self.click("저장 후 비교")
+            self.click("검색 실험실")
+            self.app.toggle[0].set_value(True).run()
             self.assertEqual(search.call_count, 1)
-            app.button[0].click().run()
-            self.assertFalse(app.exception or app.error)
-            self.assertTrue(app.expander)
-            app.sidebar.radio[0].set_value("질문 및 정답지 관리").run()
-            self.assertFalse(app.exception or app.error)
+            self.click("검색 실행")
+            self.assertTrue(self.app.expander)
+            self.click("저장 후 비교")
+            self.assertEqual(len(workspace.records()), 2)
+            self.assertEqual(len(self.app.dataframe[1].value), 4)
+            self.app = self.start()
+            self.click("실험 기록 및 비교")
+            self.assertEqual(len(self.app.dataframe[0].value), 2)
             self.assertEqual(search.call_count, 2)
 
-    @patch("views.overview.check", return_value={})
-    def test_edit(self, check):
-        from tempfile import TemporaryDirectory
-        from pathlib import Path
-        from core.judgments import read, save
+    def test_edit(self):
+        self.click("정답지 검수")
+        a = self.app
+        next(x for x in a.radio if x.label == "관련도").set_value(2).run()
+        self.click("판정 적용")
+        self.assertEqual(read(self.path)["1192"]["64649#3"], 2)
+        self.click("원본 복원")
+        self.assertFalse(read(self.path))
+        self.click("판정 보류")
+        self.assertEqual(workspace.review_state()["items"]["1192"]["held"], ["64649#3"])
+        self.click("보류 해제")
+        self.click("검수 완료 후 다음 질문 →")
+        self.assertEqual(a.session_state.qid, "947")
+        self.click("마지막 질문 검수 완료")
+        self.assertEqual(a.session_state.page, "대시보드")
+        self.assertTrue(workspace.review_state()["items"]["947"]["done"])
 
-        with TemporaryDirectory() as folder:
-            path = Path(folder) / "edits"
-            with (
-                patch("views.judgments.read", side_effect=lambda: read(path)),
-                patch(
-                    "views.judgments.save",
-                    side_effect=lambda q, k, v: save(q, k, v, path),
-                ),
-            ):
-                app = AppTest.from_file("../app.py", default_timeout=15).run()
-                app.sidebar.radio[0].set_value("질문 및 정답지 관리").run()
-                app.radio(
-                    key=next(x.key for x in app.radio if x.label == "관련도")
-                ).set_value(2).run()
-                app.button[0].click().run()
-                self.assertEqual(list(read(path)["1192"].values()), [2])
-                app.button[1].click().run()
-                self.assertFalse(read(path))
+    def test_document(self):
+        self.click("문서 탐색")
+        a = self.app
+        a.text_input[2].set_value("44#0").run()
+        self.click("이 질문에 추가하고 검수 →")
+        self.assertEqual(a.session_state.target, "44#0")
+        self.assertFalse(read(self.path))
+        self.click("전체 문서에서 찾기")
+        self.assertEqual(a.text_input[2].value, "44#0")
+        self.click("필터 초기화")
+        self.assertEqual(a.text_input[2].value, "")
+
+    def test_scope(self):
+        self.click("검수 대상 설정")
+        self.click("선택 해제")
+        self.app.checkbox[0].check().run()
+        self.click("선택한 1개 질문 검수 시작")
+        self.assertEqual(len(workspace.review_state()["scope"]), 1)
