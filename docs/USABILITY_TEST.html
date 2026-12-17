@@ -1,0 +1,225 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Retrieval Lab · 실사용 테스트</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f8fe;color:#152843;font:16px/1.7 system-ui;margin:0;word-break:keep-all}main,nav{max-width:850px;margin:auto;padding:16px}header{background:white;border-bottom:1px solid #dde5f1;position:sticky;top:0}nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}nav b{margin-right:auto;color:#215bc5}article{padding:22px;background:white;border:1px solid #dae3f1;border-radius:14px;margin:18px 0}h2{margin:0;font-size:21px}h1{font-size:27px}a,summary{color:#2258bc;font-weight:600}summary,button{cursor:pointer}details{border-top:1px solid #e7edf6;padding:9px 0}blockquote{margin:18px 0;padding:4px 18px;border-left:4px solid #3f77ee;background:#eaf1ff}textarea,select,button{font:inherit;padding:8px 12px;border:1px solid #cdd9eb;border-radius:8px;background:white;color:inherit}textarea{display:block;width:100%;margin-top:10px;resize:vertical}button{color:white;background:#245bcd;border:0}small{color:#526584}select{margin-top:12px}article:has(select:valid){border-left:4px solid #4679db}li{margin-bottom:8px}@media(max-width:560px){article{padding:14px}nav{gap:8px;font-size:14px}nav b{display:none}body{word-break:normal}}
+</style>
+<header><nav><b>Retrieval Lab</b><span id="progress">0 / 8</span><a href="http://127.0.0.1:8101/" target="_blank" rel="noopener">앱 열기 ↗</a><button onclick="downloadNotes()">기록 내려받기</button></nav></header>
+<main><small id="notice">메모는 이 브라우저에만 저장됩니다. 창을 닫기 전에 기록을 내려받으세요.</small>
+<h1 id="신입-개발자의-첫-검색-품질-검증">신입 개발자의 첫 검색 품질
+검증</h1>
+<p><a href="http://127.0.0.1:8101">Retrieval Lab 열기</a> · 약 20~30분 ·
+평가 질문 2개 · 검색 실험 3회</p>
+<blockquote>
+<p><strong>팀장 요청</strong>　“혼다 미나코의 출생 병원을 검색했는데
+인물 소개가 먼저 나옵니다. 데이터가 빠졌는지, 정답지가 맞는지, 동의어를
+추가하면 나아지는지 확인해 주세요. 터키의 수도 질문도 살펴보고, 팀에서
+전체 검색 설정을 바꿔도 될지 근거와 함께 알려 주세요.”</p>
+</blockquote>
+<p>먼저 각 단계의 목표만 읽고 앱을 사용해 보세요. 30초 이상 막히면 처음
+눌렀던 메뉴와 기대한 결과를 적고 힌트를 여세요. 힌트가 필요했다는 사실도
+개선 단서입니다.</p>
+<p><strong>시작 전</strong>　기존 검수 범위·완료 상태와 수정 판정이
+있으면 먼저 기록하세요. 앱에 적용한 판정, 검수 상태, 직접 추가와 저장한
+실험은 새로고침 후에도 남습니다. 실험명에는 같은 식별자(예: TEST-01)를
+붙이세요. 이미 수정한 판정은 덮어쓰지 마세요. 색인 명령을 실행할 필요는
+없습니다.</p>
+<h2 id="01-평가를-시작해도-될까">01　평가를 시작해도 될까?</h2>
+<p>원문 수와 청크 수가 다른 이유를 알아보고 두 검색 인덱스에 누락된
+문단이 있는지 확인하세요. <strong>팀장에게 ‘검색 준비 완료’라고 말할
+근거가 충분한가요?</strong></p>
+<details><summary>조작 힌트</summary>
+
+<p>대시보드의 수량과 분포를 확인하고 <strong>색인 관리 → 색인 다시
+점검</strong>을 누르세요. 마지막 확인 시각과 데이터 정합성 표를
+살펴보세요.</p>
+</details>
+<details><summary>예상 결과와 관찰 포인트</summary>
+
+<p>원문 821개에서 문단 1,000개를 가져왔습니다. 질문 50개, 원본 판정
+716건입니다. 정상 기준은 BM25와 벡터 각각 1,000건, 4개 점검 항목 모두
+0건입니다. 색인 점검만으로 모델 API 연결은 확인되지 않습니다. 연결이 안
+되면 오류를 기록하고 원본 탐색과 검수부터 진행하세요.</p>
+</details>
+
+<h2 id="02-오늘-맡은-두-질문만-골라보기">02　오늘 맡은 두 질문만
+골라보기</h2>
+<p>평가 질문 50개 중 <strong>1192와 947</strong>만 이번 업무 대상으로
+지정하세요. 검수 완료와 관련도 점수의 차이가 화면에서 이해되는지
+확인하세요.</p>
+<details><summary>조작 힌트</summary>
+
+<p>대시보드 → 검수 대상 설정 → 선택 해제 → 질문 ID를 하나씩 검색해 체크
+→ 선택한 2개 질문 검수 시작. 질문 순서에 따라 947이 먼저 열릴 수
+있습니다. 상단에서 1192를 선택하세요.</p>
+</details>
+<details><summary>예상 결과와 관찰 포인트</summary>
+
+<p>두 질문의 체크가 검색어를 바꿔도 유지되어야 합니다. 처음 사용한다면
+선택 범위 완료는 0/2입니다. 1192에 판정 12건이 있어도 검수 완료를
+의미하지 않습니다. 이전에 완료했다면 필요할 때만 다시 검수하기를
+선택하세요.</p>
+</details>
+
+<h2 id="03-정답-근거를-직접-찾아보기">03　정답 근거를 직접 찾아보기</h2>
+<p><strong>혼다 미나코의 출생 병원은 어디인가요?</strong> 문단 64649#0과
+64649#3을 읽고, 답할 수 있는 문장을 한 줄 적으세요. 정답지를 보지 않고도
+문서 탐색에서 같은 근거를 찾을 수 있는지 확인하세요.</p>
+<details><summary>조작 힌트</summary>
+
+<p>정답지 검수 → 정답지에서 두 문단 비교 → 전체 문서에서 찾기 → 게시글
+ID에 64649, 제목·본문 검색에 산원 입력 → 해당 문단 열기 → 같은 문서
+모아보기 → 검수로 돌아가기. 입력값은 Enter로 적용하세요.</p>
+</details>
+<details><summary>예상 결과와 관찰 포인트</summary>
+
+<p>#0은 인물 소개로 0점, #3에는 ‘나리마스 산원에서 … 태어났다’는 직접
+근거가 있어 현재 파일 기준 3점입니다. 문서 제목만으로는 판정할 수
+없습니다. 화면을 오갈 때 질문과 선택 위치를 다시 찾아야 했는지
+기록하세요.</p>
+</details>
+
+<h2 id="04-현재-검색-결과를-재현하기">04　현재 검색 결과를 재현하기</h2>
+<p>질문 1192의 기본 검색을 실행하세요. <strong>정답을 못 찾은 것과
+순위가 낮은 것 중 무엇이 문제인가요?</strong> 다음 실험과 비교할 기준
+기록을 남기세요.</p>
+<details><summary>조작 힌트</summary>
+
+<p>검색 실험실 → 기본값 복원 → 검색 실행 → 근거 청크 순위와 검색 성능
+확인 → 단계별 검색 결과에서 BM25 1위와 근거 본문 대조 → 실험 저장을 펼쳐
+‘TEST-01 A 기본’ 입력 → 저장 후 비교.</p>
+</details>
+<details><summary>예상 결과와 관찰 포인트</summary>
+
+<p>기존 검증값은 BM25 5위, kNN 1위, RRF 2위, 리랭킹 1위입니다. 모두 상위
+10개 안에 근거가 있어 Recall@10은 1입니다. BM25의 RR@10은 0.2입니다.
+처음 저장했다면 두 번째 기록이 필요하다는 안내가 정상입니다. 순위가
+다르면 설정과 실제 결과를 기록하세요.</p>
+</details>
+
+<h2 id="05-동의어-하나만-바꿔-비교하기">05　동의어 하나만 바꿔
+비교하기</h2>
+<p>‘병원’과 ‘산원’을 함께 찾으면 검색이 개선될지 가설을 세우세요.
+<strong>한 가지 설정만 변경</strong>하고 실험 A와 변화량을
+비교하세요.</p>
+<details><summary>조작 힌트</summary>
+
+<p>검색 실험실 → 1192 → 동의어 확장 켜기 → 실행 전 안내 확인 → 검색 실행
+→ ‘TEST-01 B 동의어’로 저장 → 실험 기록 및 비교에서 기준 A와 비교 B
+지정. ‘저장 당시 판정 사용’은 끄고, 순서를 바꿨다가 되돌려 보세요.</p>
+</details>
+<details><summary>예상 결과와 관찰 포인트</summary>
+
+<p>기본 판정 기준 BM25 순위는 5→4위, RR@10은 0.2000→0.2500, nDCG@10은
+0.3869→0.4307입니다. Recall@10과 최종 리랭킹 1위는 그대로입니다. 순서를
+바꾸면 변화량의 부호가 바뀝니다. 표에서 달라진 설정과 최종 효과가 쉽게
+구분되는지 확인하세요.</p>
+</details>
+
+<h2 id="06-새-후보를-보류하고-판정하기">06　새 후보를 보류하고
+판정하기</h2>
+<p>1192의 검색 후보에서 <strong>193997#2</strong>를 찾아 읽어보세요.
+판단을 잠시 보류한 뒤 전체 문서에서 같은 문단을 직접 추가하세요. 질문에
+답할 수 있는지 판단하고, 신규 판정과 복원을 시험하세요.</p>
+<details><summary>조작 힌트</summary>
+
+<p>정답지 검수 → 1192 → 검색 후보 → kNN → 미판정만 → 193997#2 → 판정
+보류. 보류 탭과 완료 버튼을 확인하세요. 찾을 수 없으면 전체 문서에서
+찾기 → 필터 초기화 → 청크 ID 193997#2 → 이 질문에 추가하고 검수. 직접
+추가 탭에서 보류·판정을 진행할 수 있습니다.</p>
+</details>
+<details><summary>예상 결과와 관찰 포인트</summary>
+
+<p>이 문단은 미나모토노 요리이에의 출생을 설명합니다. 1192의 근거로는
+부적절합니다. 원래 미판정인 경우에만 0점으로 판정 적용하세요. 보류가
+해제되고 판정은 12→13건, 관련 근거는 1개로 유지됩니다. 직접 추가 탭에서
+<strong>원본 복원</strong>을 눌러 미판정으로 되돌리세요. 직접 추가
+목록에는 남습니다. 보류 중에는 검수를 완료할 수 없어야 합니다. 두 실험의
+최신·저장 당시 판정을 전환해도 미판정과 0점은 지표 계산에서 같으므로
+값이 그대로일 수 있습니다.</p>
+</details>
+
+<h2 id="07-근거가-여러-개인-질문-검증하기">07　근거가 여러 개인 질문
+검증하기</h2>
+<p>1192 검수를 완료하고 947 ‘터키의 수도는 어디인가요?’로 이동하세요.
+<strong>상위 10개가 모두 정답이어도 Recall@10이 1이 될 수
+있을까요?</strong></p>
+<details><summary>조작 힌트</summary>
+
+<p>1192의 보류를 정리하고 검수 완료 후 다음 질문 → 947에서 등록된 근거
+여러 개 읽기 → 검색 실험실 → 기본값 복원 → 검색 실행 → 모든 근거 순위
+펼치기 → ‘TEST-01 C 터키’로 저장하세요. 1192와 섞이지 않는지
+확인하세요.</p>
+</details>
+<details><summary>예상 결과와 관찰 포인트</summary>
+
+<p>947에는 원본 판정 15건 중 관련 문단이 12개입니다. Recall@10 상한은
+10/12 ≈ 0.8333입니다. 실제 결과가 이보다 낮을 수도 있습니다. 1192의 실험
+기록은 947 비교 목록에서 제외되어야 합니다. 실제 검토를 마쳤다면 정답지
+검수에서 마지막 질문 검수 완료를 누르세요. 남은 질문이 있으면 그
+질문으로 이동합니다.</p>
+</details>
+
+<h2 id="08-다음-날에도-이어서-일할-수-있을까">08　다음 날에도 이어서
+일할 수 있을까?</h2>
+<p>대시보드로 돌아가 진행률을 기록한 후 브라우저를 새로고침하세요.
+저장한 실험과 완료 상태를 다시 찾고 팀장에게 보고할 결론을 적으세요.</p>
+<details><summary>조작 힌트</summary>
+
+<p>대시보드 → 완료한 질문 보기 → 실험 기록 및 비교 → 1192 선택 → TEST-01
+검색. 직접 추가 탭도 확인하세요. 기존 선택 범위가 있었다면 검수 대상
+설정에서 되돌리세요.</p>
+</details>
+<details><summary>예상 결과와 관찰 포인트</summary>
+
+<p>두 질문을 모두 완료했다면 선택 범위는 2/2입니다. 저장한 실험과 판정,
+직접 추가, 검수 상태는 유지됩니다. 저장하지 않은 검색 결과는
+초기화됩니다. 완료한 질문은 다시 검수하기로 열 수 있습니다. 실험 기록과
+직접 추가 목록은 현재 화면에서 개별 삭제할 수 없습니다.</p>
+</details>
+
+<h2 id="업무-보고와-개선사항">업무 보고와 개선사항</h2>
+<ul>
+<li><strong>발견한 문제</strong>　정답 문단은 ____이고 기본 검색에서
+____위였다.</li>
+<li><strong>변경과 결과</strong>　____만 변경했더니 BM25는 ____에서
+____로, 최종 순위는 ____에서 ____로 바뀌었다.</li>
+<li><strong>권고</strong>　전체 설정 변경을 ____한다. 그 이유는 ____이며
+추가 확인할 질문은 ____이다.</li>
+<li><strong>가장 먼저 고칠 화면</strong>　____에서 ____을 하려 했는데
+____이 어려웠다. ____처럼 보이면 좋겠다.</li>
+</ul>
+<p>예시 결론은 모든 작업을 마친 뒤 확인하세요.</p>
+<details><summary>팀장에게 전달할 보고 예시</summary>
+
+<p>1192의 정답 문단은 두 후보 목록 모두에 있었습니다. 동의어를 적용하자
+BM25 순위가 5위에서 4위로 올랐고 최종 결과는 두 설정 모두 1위였습니다.
+이 사례만으로 전체 설정을 변경하기에는 근거가 부족합니다. 표현이 다른
+질문과 동의어 때문에 무관한 문단이 늘 수 있는 질문을 더
+비교하겠습니다.</p>
+</details>
+</main>
+<script>
+const key='retrieval-lab-test-01',headings=[...document.querySelectorAll('h2')];
+let saved=[];
+try{saved=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
+for(const a of document.links){a.target='_blank';a.rel='noopener'}
+const entries=headings.map((h,i)=>{
+ const box=document.createElement('article');h.before(box);
+ while(box.nextElementSibling && box.nextElementSibling!==headings[i+1])box.append(box.nextElementSibling);
+ if(i<8)box.insertAdjacentHTML('beforeend','<select required aria-label="단계 결과"><option value="">결과 선택</option><option>스스로 완료</option><option>힌트로 완료</option><option>막힘</option><option>건너뜀</option></select>');
+ const sel=box.querySelector('select'),note=document.createElement('textarea');
+ note.rows=i<8?2:6;note.placeholder=i<8?'실제 결과 · 처음 누른 버튼 · 기대와 달랐던 점':'팀장 보고와 가장 먼저 고칠 부분을 적으세요.';
+ note.setAttribute('aria-label',h.innerText+' 메모');box.append(note);
+ if(sel)sel.value=saved[i]?.status||'';note.value=saved[i]?.note||'';
+ return ()=>({title:h.innerText,status:sel?.value||'',note:note.value})
+});
+function update(){
+ const rows=entries.map(f=>f());
+ document.querySelector('#progress').textContent='기록 '+rows.filter(x=>x.status).length+' / 8';
+ try{localStorage.setItem(key,JSON.stringify(rows))}catch{document.querySelector('#notice').textContent='자동 저장이 제한됩니다. 종료 전 기록을 내려받으세요.'}
+}
+document.addEventListener('input',update);update();
+function downloadNotes(){
+ const a=document.createElement('a');a.download='Retrieval-Lab-테스트-기록.md';
+ a.href=URL.createObjectURL(new Blob(entries.map(f=>{const x=f();return '## '+x.title+' '+x.status+'\n\n'+x.note+'\n\n'}),{type:'text/markdown;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+</script></html>

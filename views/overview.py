@@ -1,54 +1,84 @@
+from collections import Counter
 import streamlit as st
-from config import BM, VEC, client
-from core.indexing import snapshot, audit
-from elasticsearch import ApiError, TransportError
-
-
-def check():
-    state = {}
-    with client() as es:
-        for idx in [BM, VEC]:
-            try:
-                state[idx] = snapshot(es, idx)
-            except (ApiError, TransportError) as e:
-                state[idx] = str(getattr(e, "status_code", None) or type(e).__name__)
-    return state
+from components.layout import chart
+from views.common import go, review
+from views.indexing import ensure
+from views.judgments import scope_dialog, status
 
 
 def render(docs, questions, grades):
-    for col, name, n in zip(
-        st.columns(3),
-        ["원본 청크", "평가 질문", "원본 판정"],
-        [len(docs), len(questions), sum(map(len, grades.values()))],
-    ):
-        col.metric(name, f"{n:,}", border=True)
-    st.subheader("Elasticsearch 색인 점검")
-    if (
-        st.button("연결 및 데이터 다시 확인", icon=":material/refresh:")
-        or "indices" not in st.session_state
-    ):
-        st.session_state.indices = check()
-    for idx, actual in st.session_state.indices.items():
-        with st.container(border=True):
-            st.write(idx)
-            if isinstance(actual, str):
-                st.warning(
-                    {
-                        "404": "색인이 없습니다. 터미널에서 python cli.py index를 실행하세요.",
-                        "401": "인증 실패 · .env의 ES_PASSWORD를 확인하세요.",
-                        "403": "인덱스 읽기 권한을 확인하세요.",
-                    }.get(
-                        actual,
-                        f"{actual} · https://localhost:9200에서 Elasticsearch가 실행 중인지 확인하세요.",
-                    )
-                )
-                continue
-            diff = audit(docs, actual)
-            st.metric("색인 청크", len(actual))
-            if any(diff.values()):
-                st.json(diff)
-            else:
-                st.success("모든 청크 ID와 제목, 본문, 분류가 원본과 일치합니다.")
+    s = st.session_state
+    scope = s.work["scope"]
+    todo = [q for q in scope if status(q) != "완료"]
     st.caption(
-        "색인 점검은 벡터를 제외한 저장 필드를 비교합니다. 각 인덱스의 본문은 청크 탐색에서 확인하세요."
+        "MIRACL Korean · 한국어 위키백과에서 질문의 근거 문단을 찾는 검색 평가셋"
     )
+    for col, key, n in zip(
+        st.columns(4),
+        ["원본 문서", "검색 청크", "평가 질문", "원본 판정"],
+        [
+            len({k.split("#")[0] for k in docs}),
+            len(docs),
+            len(questions),
+            sum(map(len, grades.values())),
+        ],
+    ):
+        col.metric(key, f"{n:,}", border=True)
+    a, b = st.columns(2)
+    with a:
+        chart("주제별 청크 분포", Counter(d["topic"] for d in docs.values()), "#477cf1")
+    with b:
+        chart(
+            "문서 유형별 청크 분포",
+            Counter(d["article_type"] for d in docs.values()),
+            "#8267db",
+        )
+    a, b = st.columns(2)
+    with a.container(border=True):
+        st.subheader("정답지 검수")
+        n = len(scope) - len(todo)
+        st.progress(
+            n / len(scope),
+            text=f"선택 범위 {n} / {len(scope)} 완료 · 전체 {sum(status(q) == '완료' for q in questions)} / {len(questions)}",
+        )
+        if st.button("검수 대상 설정"):
+            scope_dialog(questions)
+        if todo:
+            statuses = {k: status(k) for k in todo}
+            q = st.selectbox(
+                f"검수 대기 · {len(todo)}개",
+                todo,
+                format_func=lambda k: f"{statuses[k]} · Q{k} {questions[k]}",
+            )
+            if st.button("검수 이어가기 →", type="primary"):
+                review(q)
+        else:
+            st.success("선택한 질문을 모두 검수했습니다.")
+        if n:
+            with st.expander("완료한 질문 보기"):
+                for k in scope:
+                    if status(k) == "완료" and st.button(f"Q{k} · {questions[k]}"):
+                        review(k)
+    with b.container(border=True):
+        st.subheader("최근 실험")
+        seen = {r["q"] for r in s.records} | set(s.get("captures", {}))
+        st.caption(
+            f"저장 기록 및 현재 세션 기준 · {len(seen)} / {len(questions)}개 질문 실행"
+        )
+        for r in s.records[-3:][::-1]:
+            if st.button(f"Q{r['q']} · {r['name']}", key=r["id"]):
+                go("실험 기록 및 비교", r["q"], record_id=r["id"])
+        if not s.records:
+            st.caption("검색 실험실에서 결과를 저장하면 여기에 표시됩니다.")
+        if st.button("검색 실험 시작 →"):
+            go("검색 실험실")
+        st.divider()
+        indices = ensure()
+        if any(isinstance(v, str) for v in indices.values()):
+            st.warning("색인 연결 확인 필요 · 원본 탐색 가능")
+        else:
+            st.caption(
+                f"ES 조회 {s.checked} · 원본과 일치하는 색인 {sum(v == docs for v in indices.values())} / 2"
+            )
+        if st.button("색인 점검 보기"):
+            go("색인 관리")

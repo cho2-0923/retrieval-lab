@@ -12,9 +12,10 @@ q = "1192"
 with client() as es:
     reference = run(es, questions[q])
 app = AppTest.from_file("../app.py", default_timeout=150).run()
+app.button(key="nav_색인 관리").click().run()
 assert len(app.success) == 2, app.warning
-app.sidebar.radio[0].set_value("검색 실험 및 평가").run()
-app.button[0].click().run()
+app.button(key="nav_검색 실험실").click().run()
+app.button(key="search").click().run()
 assert not app.exception and not app.error, app.error
 actual = app.session_state["runs"][q][-1][1]
 for i, (name, hits) in enumerate(reference.items()):
@@ -23,7 +24,7 @@ for i, (name, hits) in enumerate(reference.items()):
         assert abs(value - app.dataframe[0].value.iloc[i][key]) < 1e-8
 print("일치", ranks(actual, "64649#3"))
 app.toggle[0].set_value(True).run()
-app.button[0].click().run()
+app.button(key="search").click().run()
 assert app.expander and not app.error
 print("동의어", ranks(app.session_state["runs"][q][-1][1], "64649#3"))
 with client() as es:
