@@ -2,7 +2,7 @@ from collections import Counter
 import streamlit as st
 from components.layout import chart
 from views.common import go, review
-from views.indexing import ensure
+from views.indexing import ensure, readiness
 from views.judgments import scope_dialog, status
 
 
@@ -24,6 +24,7 @@ def render(docs, questions, grades):
         ],
     ):
         col.metric(key, f"{n:,}", border=True)
+    readiness(docs, ensure())
     a, b = st.columns(2)
     with a:
         chart("주제별 청크 분포", Counter(d["topic"] for d in docs.values()), "#477cf1")
@@ -73,12 +74,19 @@ def render(docs, questions, grades):
         if st.button("검색 실험 시작 →"):
             go("검색 실험실")
         st.divider()
-        indices = ensure()
-        if any(isinstance(v, str) for v in indices.values()):
-            st.warning("색인 연결 확인 필요 · 원본 탐색 가능")
-        else:
-            st.caption(
-                f"ES 조회 {s.checked} · 원본과 일치하는 색인 {sum(v == docs for v in indices.values())} / 2"
-            )
         if st.button("색인 점검 보기"):
             go("색인 관리")
+
+    totals = Counter(sum(v > 0 for v in grades[q].values()) for q in questions)
+    avg = sum(n * count for n, count in totals.items()) / len(questions)
+    st.subheader("질문별 관련 청크 수 분포")
+    st.caption(
+        f"원본 정답지의 1점 이상 기준 · 질문당 평균 {avg:.2f}개 · 막대 길이는 질문 수입니다."
+    )
+    for n, count in sorted(totals.items()):
+        st.html(
+            f'<section class="rlbar"><span>근거 {n}개</span><div><i style="width:{100 * count / max(totals.values())}%;background:#2466c2"></i></div><b>{count}개</b></section>'
+        )
+    st.caption(
+        "근거가 12개인 질문 947은 상위 10개가 전부 관련 문단이어도 Recall@10이 최대 83.3%입니다."
+    )

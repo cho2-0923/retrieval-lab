@@ -44,6 +44,45 @@ class Screens(unittest.TestCase):
             self.app.exception or self.app.error, (self.app.exception, self.app.error)
         )
 
+    def test_readiness_and_guide(self):
+        app = self.app
+        self.assertTrue(any("검색 준비 불가" in m.value for m in app.warning))
+        self.assertTrue(any("2.34" in m.value for m in app.caption))
+        docs, _, _ = load()
+        app.session_state["indices"] = {BM: docs, VEC: docs}
+        app.run()
+        self.assertTrue(any("데이터 검증 완료" in m.value for m in app.success))
+        app.session_state["indices"] = {BM: docs, VEC: dict(list(docs.items())[:2])}
+        app.run()
+        self.assertTrue(any("데이터 확인 필요" in m.value for m in app.warning))
+        self.click("정답지 검수")
+        self.assertTrue(any("판정 가이드" in e.label for e in app.expander))
+
+    def test_reset_search(self):
+        self.click("검색 실험실")
+        app = self.app
+        initial = app.session_state["settings"].copy()
+        app.toggle[0].set_value(True).run()
+        self.click("기본값 복원")
+        self.assertEqual(initial, app.session_state["settings"])
+        app.toggle[0].set_value(True)
+        app.toggle[1].set_value(True)
+        app.number_input[0].set_value(75)
+        app.number_input[2].set_value(2.0)
+        app.number_input[3].set_value(0.5)
+        app.selectbox[1].select_index(1)
+        app.selectbox[2].select_index(1)
+        app.run()
+        app.number_input[1].set_value(0.6).run()
+        self.assertTrue(
+            all(initial[k] != v for k, v in app.session_state["settings"].items())
+        )
+        self.click("기본값 복원")
+        self.assertEqual(initial, app.session_state["settings"])
+        self.assertFalse(any(t.value for t in app.toggle))
+        self.assertTrue(app.number_input[1].disabled)
+        self.assertNotIn("captures", app.session_state)
+
     def test_remove_added(self):
         self.click("문서 탐색")
         self.click("이 질문에 추가하고 검수 →")
@@ -87,7 +126,7 @@ class Screens(unittest.TestCase):
             self.app = self.start()
             self.click("실험 기록 및 비교")
             self.assertEqual(len(self.app.dataframe[0].value), 2)
-            self.assertEqual(len(self.app.get("download_button")), 2)
+            self.assertEqual(len(self.app.get("download_button")), 3)
             self.assertTrue(
                 any("보고서 미리보기" == e.label for e in self.app.expander)
             )

@@ -50,7 +50,7 @@ def safe_cell(value):
     return "'" + text if text.startswith(("=", "+", "-", "@")) else text
 
 
-def build_report(a, b, question, grades=None):
+def comparison_data(a, b, grades):
     if a["q"] != b["q"] or a["id"] == b["id"]:
         raise ValueError("같은 질문의 서로 다른 두 실험을 선택하세요.")
     snapshot = grades is None
@@ -73,6 +73,12 @@ def build_report(a, b, question, grades=None):
             "여러 설정이 달라 개별 효과를 구분하기 어렵습니다. 한 번에 하나씩 변경하세요."
         )
     rows = comparison_rows(a, b, grades)
+    return mode, ga, gb, valid, changes, warnings, rows
+
+
+def build_report(a, b, question, grades=None):
+    snapshot = grades is None
+    mode, ga, gb, valid, changes, warnings, rows = comparison_data(a, b, grades)
     lines = [
         f"# 검색 비교 보고서 · Q{a['q']}",
         "",

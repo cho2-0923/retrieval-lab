@@ -14,6 +14,12 @@ from views.common import go, review
 from views.history import summary
 
 
+def reset_settings():
+    s = st.session_state
+    s.settings = {}
+    s.search_revision = s.get("search_revision", 0) + 1
+
+
 def render(docs, questions, grades):
     s = st.session_state
     selector, action = st.columns([4, 1], vertical_alignment="bottom")
@@ -30,17 +36,27 @@ def render(docs, questions, grades):
     g = grades[q] | read().get(q, {})
     controls, output = st.columns([1, 2.6])
     prev = s.get("settings", {})
+    prefix = f"search_{s.get('search_revision', 0)}_"
     with controls.container(border=True):
         st.subheader("검색 설정")
         st.caption("BM25 · 단어 검색")
         synonyms = st.toggle(
-            "동의어 확장", prev.get("synonyms", False), help="병원 → 병원, 산원"
+            "동의어 확장",
+            prev.get("synonyms", False),
+            key=prefix + "synonyms",
+            help="병원 → 병원, 산원",
         )
         st.caption("kNN · 벡터 검색")
         candidates = st.number_input(
-            "kNN 후보 수", 10, 10000, prev.get("candidates", 50)
+            "kNN 후보 수",
+            10,
+            10000,
+            prev.get("candidates", 50),
+            key=prefix + "candidates",
         )
-        enabled = st.toggle("유사도 제한", prev.get("similarity") is not None)
+        enabled = st.toggle(
+            "유사도 제한", prev.get("similarity") is not None, key=prefix + "enabled"
+        )
         threshold = st.number_input(
             "최소 코사인 유사도",
             -1.0,
@@ -48,11 +64,16 @@ def render(docs, questions, grades):
             prev.get("similarity") or 0.0,
             0.05,
             disabled=not enabled,
+            key=prefix + "threshold",
         )
-        f = filters(docs, prev)
+        f = filters(docs, prev, prefix)
         st.caption("RRF · 순위 결합")
-        wa = st.number_input("BM25 가중치", 0.0, value=prev.get("wa", 1.0), step=0.1)
-        wb = st.number_input("kNN 가중치", 0.0, value=prev.get("wb", 1.0), step=0.1)
+        wa = st.number_input(
+            "BM25 가중치", 0.0, value=prev.get("wa", 1.0), step=0.1, key=prefix + "wa"
+        )
+        wb = st.number_input(
+            "kNN 가중치", 0.0, value=prev.get("wb", 1.0), step=0.1, key=prefix + "wb"
+        )
         settings = dict(
             synonyms=synonyms,
             candidates=candidates,
@@ -62,12 +83,16 @@ def render(docs, questions, grades):
             **f,
         )
         s.settings = settings
-        if st.button("기본값 복원"):
-            s.settings = {}
-            st.rerun()
+        st.button("기본값 복원", on_click=reset_settings)
         if execute:
+            s.last_search = "최근 검색 실패 · 검색 실험실에서 오류를 확인하세요."
             with st.spinner("후보 검색 및 재정렬 중"), client() as es:
                 stages = run(es, questions[q], **settings)
+            s.last_search = "최근 검색 성공 · " + (
+                "임베딩과 리랭킹 응답 확인"
+                if stages["RRF"]
+                else "임베딩 응답 확인 · 재정렬할 후보 없음"
+            )
             s.setdefault("captures", {})[q] = workspace.capture(q, settings, stages, g)
             history.append((settings, stages))
             del history[:-2]

@@ -59,11 +59,13 @@ def question(questions, scope=None):
     return s.qid
 
 
-def filters(docs, defaults):
+def filters(docs, defaults, prefix):
     result = {}
     for key, label in [("topic", "주제"), ("article_type", "문서 유형")]:
         choices = [None] + sorted({row[key] for row in docs.values() if row.get(key)})
-        result[key] = pick(label, choices, defaults.get(key), lambda x: x or "전체")
+        result[key] = pick(
+            label, choices, defaults.get(key), lambda x: x or "전체", key=prefix + key
+        )
     return result
 
 
