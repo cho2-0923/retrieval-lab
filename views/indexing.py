@@ -42,6 +42,25 @@ def ensure(refresh=False):
     return s.indices
 
 
+def readiness(docs, indices):
+    if any(
+        isinstance(indices.get(idx), str) or not indices.get(idx) for idx in (BM, VEC)
+    ):
+        st.warning("검색 준비 불가 · 두 색인의 연결과 문서 등록 상태를 확인하세요.")
+    elif any(indices[idx] != docs for idx in (BM, VEC)):
+        st.warning("데이터 확인 필요 · 색인 관리에서 원본과 다른 문단을 확인하세요.")
+    else:
+        st.success(
+            "데이터 검증 완료 · 두 색인의 문단 ID와 저장 필드가 원본과 일치합니다."
+        )
+    st.caption(
+        st.session_state.get(
+            "last_search",
+            "모델 연결 미확인 · 검색 실험실에서 검색을 실행하면 이 세션의 결과가 표시됩니다.",
+        )
+    )
+
+
 def differences(docs, actual):
     def changed(fields):
         return sorted(
@@ -64,6 +83,7 @@ def render(docs, questions, grades):
     st.caption(
         f"마지막 확인 {s.checked} · 저장 필드와 매핑 기준입니다. 벡터 값과 모델 API는 검사하지 않습니다."
     )
+    readiness(docs, indices)
     diffs = {}
     for col, idx, name in zip(st.columns(2), [BM, VEC], ["BM25", "벡터"]):
         with col.container(border=True):

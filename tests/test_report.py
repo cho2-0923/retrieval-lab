@@ -3,6 +3,7 @@ import io
 from unittest import TestCase
 
 from core.report import build_report
+from core.pdf_report import build_pdf
 from core.workspace import capture
 
 
@@ -46,6 +47,15 @@ class Reports(TestCase):
         self.assertNotIn("개선", md)
         self.assertIn("판단 보류", data.decode())
         self.assertIn("1위에서 2위", build_report(self.a, b, "질문", {"b": 1})[0])
+
+    def test_pdf_export(self):
+        for grades in (None, {}, {str(k): 1 for k in range(100)}):
+            output = build_pdf(self.a, self.b, "한글 & 특수문자 <질문>", grades)
+            self.assertTrue(output.startswith(b"%PDF-"))
+            self.assertIn(b"/FontFile2", output)
+            self.assertTrue(output.rstrip().endswith(b"%%EOF"))
+        with self.assertRaises(ValueError):
+            build_pdf(self.a, self.a, "질문")
 
     def test_invalid_pair(self):
         for other in (self.a, dict(self.b, q="947")):
