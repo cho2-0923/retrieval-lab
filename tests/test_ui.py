@@ -75,6 +75,7 @@ class Screens(unittest.TestCase):
             self.click("검색 실행")
             self.assertEqual(self.app.dataframe[0].value["RR@10"].tolist(), [1.0] * 4)
             self.click("저장 후 비교")
+            self.assertFalse(self.app.get("download_button"))
             self.click("검색 실험실")
             self.app.toggle[0].set_value(True).run()
             self.assertEqual(search.call_count, 1)
@@ -86,6 +87,10 @@ class Screens(unittest.TestCase):
             self.app = self.start()
             self.click("실험 기록 및 비교")
             self.assertEqual(len(self.app.dataframe[0].value), 2)
+            self.assertEqual(len(self.app.get("download_button")), 2)
+            self.assertTrue(
+                any("보고서 미리보기" == e.label for e in self.app.expander)
+            )
             self.assertEqual(search.call_count, 2)
 
     def test_edit(self):
