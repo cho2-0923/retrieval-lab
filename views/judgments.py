@@ -137,6 +137,19 @@ def render(docs, questions, grades):
                     )
     with b.container(border=True):
         if k and k in data:
+            if mode == "직접 추가":
+                st.caption(
+                    f"{k} · 목록에서 빼도 원문, 관련도 판정과 보류 상태는 유지됩니다."
+                )
+                if st.button("직접 추가 목록에서 빼기", key=f"remove_{q}_{k}"):
+                    workspace.update(q, "remove_added", k)
+                    go(
+                        "정답지 검수",
+                        q,
+                        target=None,
+                        review_tab="직접 추가",
+                        notice=f"Q{q} · {k} 문단을 직접 추가 목록에서 뺐습니다.",
+                    )
             if st.button("문서 탐색에서 보기"):
                 go("문서 탐색", q, browse={"chunk": k})
             body(k, data[k])
