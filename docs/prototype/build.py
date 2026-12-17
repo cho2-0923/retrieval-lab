@@ -16,24 +16,18 @@ docs = {row["docid"]: row for row in rows("corpus.jsonl")}
 queries = rows("queries.jsonl")
 grades = rows("qrels.jsonl")
 facets = json.loads((DATA / "facets-by-title.json").read_text())
-runs = json.loads((HERE / "ranks.js").read_text().split("=", 1)[1].strip().rstrip(";"))
-ids = {
-    k for pair in runs.values() for run in pair for hits in run.values() for k in hits
-}
-labels = {
-    q: {r["docid"]: r["relevance"] for r in grades if r["query_id"] == q} for q in runs
-}
-for judged in labels.values():
-    ids.update(judged)
+labels = {row["query_id"]: {} for row in queries}
+for row in grades:
+    labels[row["query_id"]][row["docid"]] = row["relevance"]
 data = dict(
     totals=[len({k.split("#")[0] for k in docs}), len(docs), len(queries), len(grades)],
     charts=[
         Counter(facets[d["title"]][field] for d in docs.values()).most_common()
         for field in ("topic", "article_type")
     ],
-    questions={r["query_id"]: r["text"] for r in queries if r["query_id"] in runs},
+    questions={r["query_id"]: r["text"] for r in queries},
     labels=labels,
-    docs={k: {**docs[k], **facets[docs[k]["title"]]} for k in sorted(ids)},
+    docs={k: {**docs[k], **facets[docs[k]["title"]]} for k in sorted(docs, key=lambda k: tuple(map(int,k.split("#"))))},
 )
 (HERE / "data.js").write_text(
     "const data = " + json.dumps(data, ensure_ascii=False) + ";\n"
