@@ -10,6 +10,20 @@ class Storage(TestCase):
         folder = self.enterContext(TemporaryDirectory())
         self.enterContext(patch.object(workspace, "FOLDER", Path(folder)))
 
+    def test_delete_snapshots(self):
+        for k in ["a", "b", "c", "d"]:
+            workspace.store({"q": "947" if k == "d" else "1192", "id": k}, "동일", k)
+        before = workspace.records()
+        for wrong in ["d", "missing"]:
+            with self.assertRaises(ValueError):
+                workspace.delete_records("1192", ["a", wrong])
+        with patch.object(Path, "replace", side_effect=OSError):
+            with self.assertRaises(OSError):
+                workspace.delete_records("1192", ["a"])
+        self.assertEqual(workspace.records(), before)
+        self.assertEqual(workspace.delete_records("1192", ["a", "c"]), 2)
+        self.assertEqual(workspace.records(), [before[1], before[3]])
+
     def test_hold_and_reopen(self):
         workspace.update(scope=["947"])
         workspace.update("947", "hold", "a")

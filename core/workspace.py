@@ -101,6 +101,36 @@ def store(record, name, memo):
             )
 
 
+def delete_records(q, ids):
+    """Delete only the confirmed snapshots, preserving concurrently saved runs."""
+    selected = set(ids)
+    if not selected:
+        return 0
+    path = FOLDER / "experiments.jsonl"
+    with lock:
+        current = records()
+        matches = [r for r in current if r["id"] in selected]
+        if (
+            len(matches) != len(selected)
+            or {r["id"] for r in matches} != selected
+            or any(r["q"] != q for r in matches)
+        ):
+            raise ValueError("기록 목록이 바뀌었습니다. 새로고침 후 다시 선택하세요.")
+        with NamedTemporaryFile(
+            mode="w", encoding="utf8", dir=FOLDER, delete=False
+        ) as f:
+            temp = Path(f.name)
+            try:
+                for r in current:
+                    if r["id"] not in selected:
+                        print(json.dumps(r, ensure_ascii=False), file=f)
+                f.close()
+                temp.replace(path)
+            finally:
+                temp.unlink(missing_ok=True)
+    return len(selected)
+
+
 def compare(a, b, grades=None):
     if a["q"] != b["q"]:
         raise ValueError("같은 질문의 실험을 선택하세요.")

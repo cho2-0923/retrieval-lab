@@ -135,6 +135,31 @@ class Screens(unittest.TestCase):
                 any("보고서 미리보기" == e.label for e in self.app.expander)
             )
             self.assertEqual(search.call_count, 2)
+            first, second = workspace.records()
+            self.app.multiselect[0].select(first["id"]).run()
+            self.app.text_input[0].set_value(second["id"]).run()
+            self.assertFalse(self.app.multiselect[0].value)
+            self.app.text_input[0].set_value("").run()
+            self.app.multiselect[0].select(second["id"]).run()
+            self.click("1건 삭제 확정")
+            self.assertEqual(workspace.records(), [first])
+            self.assertFalse(self.app.get("download_button"))
+            self.assertEqual(len(self.app.dataframe[0].value), 1)
+            self.assertEqual(search.call_count, 2)
+
+    def test_delete_last_record(self):
+        record = workspace.capture("1192", {"synonyms": False}, {}, {})
+        workspace.store(record, "기본", "메모")
+        self.click("실험 기록 및 비교")
+        app = self.app
+        app.multiselect[0].select(record["id"]).run()
+        self.click("선택 취소")
+        self.assertEqual(len(workspace.records()), 1)
+        self.assertFalse(app.multiselect[0].value)
+        app.multiselect[0].select(record["id"]).run()
+        self.click("1건 삭제 확정")
+        self.assertEqual(workspace.records(), [])
+        self.assertTrue(any("실험을 저장하면" in m.value for m in app.info))
 
     def test_previous_candidate_review(self):
         docs, _, _ = load()
