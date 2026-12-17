@@ -44,6 +44,8 @@ with st.sidebar:
     st.caption("한국어 위키백과 · 개발 데이터셋")
 st.title(s.page)
 try:
+    if s.page != "정답지 검수":
+        s.pop("previous_review", None)
     s.work = workspace.review_state()
     s.records = workspace.records()
     if notice := s.pop("notice", None):

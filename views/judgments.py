@@ -71,6 +71,11 @@ def render(docs, questions, grades):
     runs = s.get("runs", {}).get(q, [])
     last = next((r for r in reversed(s.records) if r["q"] == q), {})
     stages = runs[-1][1] if runs else last.get("stages", {})
+    previous = s.get("previous_review") == q and len(runs) > 1
+    if previous:
+        stages = runs[-2][1]
+    else:
+        s.pop("previous_review", None)
     data = docs | hits_by_id(stages)
     a, b = st.columns([2, 3])
     with a.container(border=True):
@@ -96,7 +101,16 @@ def render(docs, questions, grades):
         }.get(mode, [])
         if mode == "검색 후보":
             if stages:
-                st.caption("이번 세션의 최근 검색" if runs else "마지막 저장 기록 기준")
+                if previous:
+                    st.caption(
+                        "직전 검색 기준 · 현재 검색에서 제외된 문단을 검수할 수 있습니다."
+                    )
+                    if st.button("최근 검색 후보로 돌아가기"):
+                        go("정답지 검수", q, previous_review=None, target=None)
+                else:
+                    st.caption(
+                        "이번 세션의 최근 검색" if runs else "마지막 저장 기록 기준"
+                    )
                 stage = st.selectbox("검색 방식", ["전체 · 중복 제거", *stages])
                 ids = list(
                     dict.fromkeys(

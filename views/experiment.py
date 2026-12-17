@@ -150,6 +150,7 @@ def render(docs, questions, grades):
                             docs,
                             "evidence_" + run_id,
                             current,
+                            review_q=q,
                         )
             else:
                 st.warning("관련 청크가 없습니다. 정답지를 확인하세요.")
@@ -232,7 +233,7 @@ def render(docs, questions, grades):
             st.caption("변화량 = 현재 − 이전 · 두 실험 모두 최신 판정으로 계산")
             comparison({"stages": before}, {"stages": stages}, g)
             pair = [("이전", before, g), *current]
-            evidence_comparison(docs, pair, "pair_" + run_id)
+            evidence_comparison(docs, pair, "pair_" + run_id, review_q=q)
             ids = (
                 hits_by_id(before).keys()
                 | hits_by_id(stages).keys()
@@ -252,9 +253,10 @@ def render(docs, questions, grades):
                 with st.expander("전체 후보 순위 비교"):
                     chunk_table(
                         changes,
-                        docs | hits_by_id(before) | hits_by_id(stages),
+                        docs,
                         "changes_" + run_id,
                         pair,
+                        review_q=q,
                     )
     st.subheader("단계별 검색 결과")
     name = st.segmented_control(
@@ -264,12 +266,11 @@ def render(docs, questions, grades):
     count = sum(h["_id"] not in g for h in hits)
     if count:
         st.caption(
-            f"미판정 {count}개 · 아직 사람이 근거 여부를 기록하지 않은 문단입니다. 본문을 선택해 ‘이 청크 검수하기’로 확인하세요."
+            f"미판정 {count}개 · 아직 사람이 근거 여부를 기록하지 않은 문단입니다. 청크 ID를 눌러 ‘이 청크 검수하기’로 확인하세요."
         )
     if not hits:
         st.info("해당 단계에 결과가 없습니다. 필터와 임계값을 확인하세요.")
         return
-    selector = f"body_{run_id}_{name}"
     chunk_table(
         [
             {
@@ -281,13 +282,8 @@ def render(docs, questions, grades):
             }
             for i, h in enumerate(hits, 1)
         ],
-        docs | hits_by_id(stages),
+        docs,
         f"hits_{run_id}_{name}",
         current,
-        sync=selector,
+        review_q=q,
     )
-    doc = st.selectbox("본문 확인", [h["_id"] for h in hits], key=selector)
-    body(doc, hits_by_id(stages)[doc])
-
-    if st.button("이 청크 검수하기", disabled=doc not in docs):
-        review(q, target=doc, review_tab="검색 후보")
