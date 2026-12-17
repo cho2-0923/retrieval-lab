@@ -8,6 +8,8 @@ from views.common import filters, question, body, hits_by_id
 
 from core import workspace
 from components.layout import flow
+from components.insights import comparison, guide
+from core.interpretation import explain_rank, explain_stage
 from views.common import go, review
 from views.history import summary
 
@@ -98,20 +100,14 @@ def render(docs, questions, grades):
                     "근거 선택", keys, format_func=lambda k: f"{k} · {docs[k]['title']}"
                 )
                 r = ranks(stages, id)
+                st.caption(
+                    "단어로 찾은 BM25와 의미로 찾은 kNN의 순위를 RRF로 합친 뒤, 리랭킹으로 질문과 문단을 다시 비교합니다."
+                )
                 flow(r)
-                if not r["BM25"] and not r["kNN"]:
-                    reason = "두 후보 목록에 모두 없습니다."
-                elif not r["RRF"]:
-                    reason = "RRF 상위 10개에서 제외됐습니다."
-                else:
-                    delta = r["RRF"] - r["리랭킹"]
-                    reason = (
-                        f"리랭킹 후 {abs(delta)}계단 "
-                        + ("상승했습니다." if delta > 0 else "하락했습니다.")
-                        if delta
-                        else "리랭킹 전후 순위가 같습니다."
-                    )
-                st.info(reason)
+                headline, reason = explain_rank(r)
+                (st.warning if not r["리랭킹"] else st.info)(
+                    f"**{headline}**　{reason}"
+                )
                 if len(keys) > 1:
                     with st.expander("모든 근거 순위"):
                         st.dataframe(
@@ -145,16 +141,15 @@ def render(docs, questions, grades):
                 hide_index=True,
                 width="stretch",
             )
-            if len(keys) > 10:
-                st.caption(
-                    f"관련 청크 {len(keys)}개 · Recall@10 상한 {10 / len(keys):.4f}"
-                )
+            stage = st.selectbox("단계별 결과 해석", list(stages))
+            st.write(explain_stage(stages[stage], g))
+            guide()
             st.caption(
                 "최신 판정 기준 · 미판정은 0점 처리 · 단계별 점수의 단위는 다릅니다."
             )
             with st.expander("지표 설명 및 실행 설정"):
                 st.write(
-                    "Recall은 발견한 근거 비율, RR은 첫 근거 순위의 역수, nDCG는 관련도가 높은 문단을 앞에 배치한 정도입니다."
+                    "예를 들어 정답이 한 개이고 5위에서 발견했다면 Recall은 1/1 = 1이고 RR은 1/5 = 0.2입니다. 정답을 모두 찾아도 순위에 따라 점수가 달라집니다."
                 )
                 st.write(summary(used))
         record = s.captures[q]
@@ -201,20 +196,7 @@ def render(docs, questions, grades):
                 or "동일한 설정"
             )
             st.caption("변화량 = 현재 − 이전 · 두 실험 모두 최신 판정으로 계산")
-            st.dataframe(
-                [
-                    {
-                        "단계": name,
-                        **{
-                            k: v - metrics(before[name], g)[k]
-                            for k, v in metrics(hits, g).items()
-                        },
-                    }
-                    for name, hits in stages.items()
-                ],
-                hide_index=True,
-                width="stretch",
-            )
+            comparison({"stages": before}, {"stages": stages}, g)
             ids = (
                 hits_by_id(before).keys()
                 | hits_by_id(stages).keys()
@@ -237,6 +219,11 @@ def render(docs, questions, grades):
         "검색 단계", list(stages), default="BM25", required=True
     )
     hits = stages[name]
+    count = sum(h["_id"] not in g for h in hits)
+    if count:
+        st.caption(
+            f"미판정 {count}개 · 아직 사람이 근거 여부를 기록하지 않은 문단입니다. 본문을 선택해 ‘이 청크 검수하기’로 확인하세요."
+        )
     if not hits:
         st.info("해당 단계에 결과가 없습니다. 필터와 임계값을 확인하세요.")
         return
