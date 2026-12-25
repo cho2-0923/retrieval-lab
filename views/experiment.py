@@ -1,6 +1,8 @@
 import streamlit as st
 from config import client
 from core.pipeline import run
+from core.threshold import cosine, limit
+from components.threshold import show_threshold
 from core.judgments import read
 from core.evaluation import metrics, ranks
 from views.common import filters, question, body, hits_by_id
@@ -54,9 +56,13 @@ def render(docs, questions, grades):
             10000,
             prev.get("candidates", 50),
             key=prefix + "candidates",
+            help="샤드마다 탐색할 후보 규모입니다. 최종 kNN 목록은 최대 10개입니다.",
         )
         enabled = st.toggle(
-            "유사도 제한", prev.get("similarity") is not None, key=prefix + "enabled"
+            "유사도 제한",
+            prev.get("similarity") is not None,
+            key=prefix + "enabled",
+            help="kNN에만 최소 유사도를 적용합니다. BM25는 영향을 받지 않습니다.",
         )
         threshold = st.number_input(
             "최소 코사인 유사도",
@@ -66,7 +72,18 @@ def render(docs, questions, grades):
             0.05,
             disabled=not enabled,
             key=prefix + "threshold",
+            help="질문과 청크의 코사인 유사도가 이 값 이상이어야 합니다. 정답 확률이 아닙니다. 높이면 근거도 빠질 수 있습니다.",
         )
+        paired = False
+        if enabled:
+            st.caption(
+                "A는 제한 없음, B는 입력값입니다. 다른 설정은 같습니다. 리랭커를 최대 두 번 호출합니다."
+            )
+            paired = st.button("임계값만 비교 실행", width="stretch")
+            if q == "1192":
+                st.caption("0.50과 0.70에서 출생 병원 근거가 남는지 확인해 보세요.")
+        else:
+            st.caption("유사도 제한을 켜면 적용 전후를 한 번에 비교할 수 있습니다.")
         f = filters(docs, prev, prefix)
         st.caption("RRF · 순위 결합")
         wa = st.number_input(
@@ -85,10 +102,22 @@ def render(docs, questions, grades):
         )
         s.settings = settings
         st.button("기본값 복원", on_click=reset_settings)
-        if execute:
+        if execute or paired:
             s.last_search = "최근 검색 실패 · 검색 실험실에서 오류를 확인하세요."
             with st.spinner("후보 검색 및 재정렬 중"), client() as es:
-                stages = run(es, questions[q], **settings)
+                if paired:
+                    baseline, stages = run(
+                        es, questions[q], compare_threshold=True, **settings
+                    )
+                else:
+                    stages = run(es, questions[q], **settings)
+            baselines = s.setdefault("threshold_baselines", {})
+            if paired:
+                original = dict(settings, similarity=None)
+                history[:] = [(original, baseline)]
+                baselines[q] = workspace.capture(q, original, baseline, g)
+            else:
+                baselines.pop(q, None)
             s.last_search = "최근 검색 성공 · " + (
                 "임베딩과 리랭킹 응답 확인"
                 if stages["RRF"]
@@ -120,6 +149,16 @@ def render(docs, questions, grades):
             )
         current = [("현재", stages, g)]
         run_id = s.captures[q]["id"]
+        if len(history) == 2:
+            old, before = history[0]
+            show_threshold(
+                docs,
+                {"settings": old, "stages": before},
+                {"settings": used, "stages": stages},
+                g,
+                "threshold_" + run_id,
+                review_q=q,
+            )
         with st.container(border=True):
             st.subheader("근거 청크 순위")
             st.caption("관련도 1~3점 기준 · 리랭킹이 최종 순위입니다.")
@@ -192,8 +231,22 @@ def render(docs, questions, grades):
             st.warning(
                 "실행 후 판정이 변경되었습니다. 기록에는 실행 시점의 판정을 저장합니다."
             )
-        if not any(r["id"] == record["id"] for r in s.records):
-            with st.expander("실험 저장"):
+        base = s.get("threshold_baselines", {}).get(q)
+        saved = {r["id"] for r in s.records}
+        if base and base["id"] not in saved and record["id"] not in saved:
+            if st.button("비교한 두 실험 저장", key="pair_save_" + run_id):
+                workspace.store(base, f"Q{q} · 제한 없음", "")
+                workspace.store(
+                    record, f"Q{q} · 임계값 {limit(used['similarity'])}", ""
+                )
+                go(
+                    "실험 기록 및 비교",
+                    q,
+                    record_id=record["id"],
+                    notice="두 실험을 저장했습니다.",
+                )
+        if record["id"] not in saved:
+            with st.expander("현재 실험만 저장" if base else "실험 저장"):
                 name = st.text_input(
                     "실험명",
                     f"Q{q} · " + ("동의어 적용" if used["synonyms"] else "기본 검색"),
@@ -224,7 +277,9 @@ def render(docs, questions, grades):
             )
             st.write(
                 " · ".join(
-                    f"{labels[k]} {old[k]} → {v}"
+                    f"{labels[k]} {limit(old[k])} → {limit(v)}"
+                    if k == "similarity"
+                    else f"{labels[k]} {old[k]} → {v}"
                     for k, v in used.items()
                     if old[k] != v
                 )
@@ -263,6 +318,10 @@ def render(docs, questions, grades):
         "검색 단계", list(stages), default="BM25", required=True
     )
     hits = stages[name]
+    if name == "kNN":
+        st.caption(
+            f"최소 코사인 유사도 · {limit(used['similarity'])} · {len(hits)}/10개 반환 · 코사인은 Elasticsearch 점수에서 환산한 근삿값입니다."
+        )
     count = sum(h["_id"] not in g for h in hits)
     if count:
         st.caption(
@@ -277,6 +336,7 @@ def render(docs, questions, grades):
                 "순위": i,
                 "청크 ID": h["_id"],
                 "제목": h["_source"]["title"],
+                **({"코사인 유사도": f"{cosine(h):.5f}"} if name == "kNN" else {}),
                 "점수": h["_score"],
                 "관련도": str(g.get(h["_id"], "미판정")),
             }

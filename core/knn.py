@@ -38,9 +38,11 @@ def embed(texts):
 
 
 def search(es, text, filters, candidates, similarity):
-    knn = dict(
-        field="embedding", query_vector=embed(text)[0], k=10, num_candidates=candidates
-    )
+    return search_vector(es, embed(text)[0], filters, candidates, similarity)
+
+
+def search_vector(es, vector, filters, candidates, similarity):
+    knn = dict(field="embedding", query_vector=vector, k=10, num_candidates=candidates)
     if similarity is not None:
         knn["similarity"] = similarity
     if filters:

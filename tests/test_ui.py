@@ -147,6 +147,33 @@ class Screens(unittest.TestCase):
             self.assertEqual(len(self.app.dataframe[0].value), 1)
             self.assertEqual(search.call_count, 2)
 
+    def test_threshold_pair(self):
+        self.click("검색 실험실")
+        app = self.app
+        docs, _, _ = load()
+        hit = {"_id": "64649#3", "_score": 0.84, "_source": docs["64649#3"]}
+        base = dict.fromkeys(["BM25", "kNN", "RRF", "리랭킹"], [hit])
+        with (
+            patch("views.experiment.client"),
+            patch(
+                "views.experiment.run", return_value=(base, dict(base, kNN=[]))
+            ) as search,
+        ):
+            app.toggle[1].set_value(True).run()
+            app.number_input[1].set_value(0.7).run()
+            search.assert_not_called()
+            self.click("임계값만 비교 실행")
+            self.assertTrue(search.call_args.kwargs["compare_threshold"])
+            self.assertEqual(app.dataframe[0].value["kNN 변화"].tolist(), ["이탈"])
+            self.assertFalse(workspace.records())
+            self.click("비교한 두 실험 저장")
+            self.assertEqual(
+                [r["settings"]["similarity"] for r in workspace.records()], [None, 0.7]
+            )
+            self.assertEqual(len(app.get("download_button")), 3)
+            self.assertTrue(any("BM25를 통해" in m.value for m in app.markdown))
+            search.assert_called_once()
+
     def test_delete_last_record(self):
         record = workspace.capture("1192", {"synonyms": False}, {}, {})
         workspace.store(record, "기본", "메모")

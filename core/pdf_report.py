@@ -20,6 +20,7 @@ from reportlab.platypus import (
 from config import ROOT
 from core.evaluation import ranks
 from core.interpretation import explain_change
+from core.threshold import analyze
 from core.report import comparison_data, plain, summary
 
 FONT = "NanumGothic"
@@ -119,6 +120,8 @@ def render(a, b, question, grades):
         para(f"설정 변화 · {changes}"),
         para("결과 요약", 13, BLUE, True),
     ]
+    if note := analyze(a, b, grades):
+        story.append(para(note))
     story.extend(para(w, 10, "#994012") for w in warnings)
     data = [["단계", "지표", "기준 A", "비교 B", "변화량", "판단"]]
     for stage, cells in rows:
