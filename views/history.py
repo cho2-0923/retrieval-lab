@@ -2,6 +2,8 @@ from hashlib import sha256
 
 import streamlit as st
 from core import workspace
+from components.threshold import show_threshold
+from core.threshold import limit
 from components.insights import comparison
 from components.chunk_inspection import evidence_comparison
 from core.judgments import read
@@ -82,7 +84,9 @@ def deletion(q, records):
                 st.error(str(exc))
                 return
             except OSError:
-                st.error("삭제하지 못했습니다. storage 폴더의 쓰기 권한과 여유 공간을 확인하세요.")
+                st.error(
+                    "삭제하지 못했습니다. storage 폴더의 쓰기 권한과 여유 공간을 확인하세요."
+                )
                 return
             if s.get("record_id") in selected:
                 del s["record_id"]
@@ -119,6 +123,7 @@ def render(docs, questions, grades):
             {
                 "실험명": r["name"],
                 "실행 시각": r["time"][:19].replace("T", " "),
+                "임계값": limit(r["settings"].get("similarity")),
                 "동의어": r["settings"]["synonyms"],
                 "메모": r["memo"],
                 "ID": k[:8],
@@ -173,6 +178,9 @@ def render(docs, questions, grades):
         st.warning(
             "두 실험의 정답지가 다릅니다. 설정의 효과만 비교하려면 저장 당시 판정 사용을 끄세요."
         )
+    show_threshold(
+        docs, a, b, None if snapshot else g, f"limits_{a['id']}_{b['id']}_{snapshot}"
+    )
     comparison(a, b, None if snapshot else g)
     evidence_comparison(
         docs,

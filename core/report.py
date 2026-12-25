@@ -6,6 +6,7 @@ from io import StringIO
 import re
 
 from core.evaluation import ranks
+from core.threshold import analyze
 from core.interpretation import comparison_rows, explain_change
 
 labels = dict(
@@ -91,6 +92,9 @@ def build_report(a, b, question, grades=None):
     ]
     lines.extend(f"> {w}\n" for w in warnings)
     lines += ["## 결과 요약", ""]
+    threshold_note = analyze(a, b, grades)
+    if threshold_note:
+        lines.extend([threshold_note, ""])
     if valid:
         for name, cells in rows:
             changed = any(c[3] != "동일" for c in cells.values())
@@ -122,6 +126,9 @@ def build_report(a, b, question, grades=None):
     for role, r in zip("AB", (a, b)):
         header.extend(f"{role} {k}" for k in ("실험 ID", "실험명", "시각", "설정"))
         meta.extend([r["id"], r["name"], r["time"], summary(r["settings"])])
+    if threshold_note:
+        header.append("임계값 비교")
+        meta.append(threshold_note)
     writer.writerow(header + ["단계", "지표", "A", "B", "B-A", "변화"])
     for stage, cells in rows:
         for metric, (x, y, d, state) in cells.items():
